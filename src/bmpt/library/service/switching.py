@@ -190,6 +190,7 @@ class SwitchingMixin:
             self.settings.save_options(not placed and self.settings.crc_needed(targets[0])),
             self.settings.spine_options(),
             anim_check=self.settings.anim_check_options(),
+            baselines=self._own_baselines(record, pin),
             log=log,
             progress=(lambda current, total, name: progress(current, total, t("webui.progress.process", name=name)))
             if progress
@@ -199,6 +200,23 @@ class SwitchingMixin:
         if failures:
             raise ServiceError("mod_apply_failed", id=record["id"], reason=_reasons(failures))
         return staged
+
+    def _own_baselines(self, record: dict[str, Any], pin: Pin) -> list[Path] | None:
+        """The official parts of a mod's own install when that is another server's than ``pin`` (``own_install``).
+
+        A rebuild for ``pin`` then leaves out the objects the mod did not change, so they stay that install's own
+        (their bytes differ between Unity releases). None when the mod is ``pin``'s, or its parts there are not known.
+        """
+        own = self.own_install(record["id"], pin)
+        if own is None or own.key == pin.key or own.server == pin.server:
+            return None
+        names = {path.name for path in self._paths(record)}
+        parts = [path for path in self._index(own).get(core_of(next(iter(names))), []) if path.name in names]
+        try:
+            return [self._official_for(path, own) for path in parts] or None
+        except ServiceError as error:
+            logger.info("No official parts of the mod's own install to compare with: %s", error.code)
+            return None
 
     def _needs_crc_fix(self, source: Path, target: Path, pin: Pin | None = None) -> bool:
         if not self.settings.crc_needed(target):

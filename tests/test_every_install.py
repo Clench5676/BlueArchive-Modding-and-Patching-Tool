@@ -232,3 +232,66 @@ def test_a_mod_of_the_other_server_is_judged_and_updated_on_its_own_install(tmp_
 
     (stored,) = [path for path in library._paths(library._record(entry.id)) if edited(path)]
     assert unity_releases(Bundle.load(stored)) == {"6000.3"}
+
+
+@pytest.mark.parametrize("own", ["global", "japan"])
+def test_a_chibi_mesh_edit_reaches_both_installs(tmp_path, own):
+    from types import SimpleNamespace
+
+    from bmpt.engine import SaveOptions
+
+    alt = SimpleNamespace(key="hoshino", portrait=None, memorial_lobby=None, chibi="hoshino_original", student="test")
+
+    class ChibiCatalog(FakeCatalog):
+        def alt_for_chibi_core(self, core):
+            return alt if core == "hoshino_original" else None
+
+    roots = {"global": tmp_path / "global", "japan": tmp_path / "japan"}
+    games = {
+        "global": clone(GLOBAL, roots["global"], "characters", "hoshino_original"),
+        "japan": clone(JAPAN, roots["japan"], "characters", "hoshino_original"),
+    }
+
+    def mesh_of(path):
+        bundle = Bundle.load(path)
+        return next((obj for obj in bundle.env.objects if obj.type.name == "Mesh"), None), bundle
+
+    part = next(path for path in games[own] if mesh_of(path)[0] is not None)
+    obj, bundle = mesh_of(part)
+    name = obj.peek_name()
+    tree = obj.read_typetree()
+    tree["m_CompressedMesh"]["m_Vertices"]["m_Data"][0] ^= 1
+    obj.save_typetree(tree)
+    (tmp_path / "upload").mkdir()
+    ok, message = bundle.save(tmp_path / "upload" / part.name, SaveOptions(perform_crc=False, compression="lz4"))
+    assert ok, message
+    official = {
+        server: next(
+            o.read_typetree()["m_CompressedMesh"]["m_Vertices"]["m_Data"][0]
+            for path in files
+            for o in Bundle.load(path).env.objects
+            if o.type.name == "Mesh" and o.peek_name() == name
+        )
+        for server, files in games.items()
+    }
+    settings = Settings(tmp_path / "config.toml")
+    settings.set("game_resource_dir", str(roots["global"]))
+    settings.set("game_resource_dir_japan", str(roots["japan"]))
+    settings.set("file_source", f"windows_{own}")
+    settings.set("enable_crc_correction", "true")
+    settings.set("compression_method", "lz4")
+    library = ModLibrary(tmp_path / "library", ChibiCatalog(alt), object(), settings)
+    (entry,) = library.add([tmp_path / "upload" / part.name])
+    shown, pins = library.current_pin(), library.installs()
+
+    result = library.apply_all("hoshino", f"mod:{entry.id}", shown, pins, resource_type="chibi")
+
+    assert result.elsewhere == [], result.elsewhere
+    for server, files in games.items():
+        values = [
+            o.read_typetree()["m_CompressedMesh"]["m_Vertices"]["m_Data"][0]
+            for path in files
+            for o in Bundle.load(path).env.objects
+            if o.type.name == "Mesh" and o.peek_name() == name
+        ]
+        assert values == [official[server] ^ 1], server

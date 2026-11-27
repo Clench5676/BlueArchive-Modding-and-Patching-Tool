@@ -136,6 +136,7 @@ def _build_group(
     spine_options: SkelConvertOptions | None,
     anim_check: AnimCheckOptions | None,
     log: LogFunc,
+    baselines: list[Path] | None = None,
 ) -> list[tuple[str, str]]:
     direct = [file for file in group.files if file.action == Action.DIRECT_REPLACE]
     update = [file for file in group.files if file.action == Action.UPDATE]
@@ -162,6 +163,7 @@ def _build_group(
             anim_check=anim_check,
             log=log,
             stale_pointers={file.mod_path: file.stale_pointers for file in update if file.stale_pointers},
+            baselines=baselines,
         )
         if result.no_match:
             # A target taking no mod assets must retain its staged official bytes.
@@ -189,6 +191,7 @@ def install_staged(
     anim_check: AnimCheckOptions | None = None,
     log: LogFunc = no_log,
     progress: ProgressCallback | None = None,
+    baselines: list[Path] | None = None,
 ) -> list[tuple[str, str]]:
     """Build groups sequentially into their staged target parts in place.
 
@@ -202,6 +205,7 @@ def install_staged(
         log: Receives user-facing operation messages.
         progress: Receives (one-based group number, group count, core) before each group;
             None disables reporting.
+        baselines: The official parts the mod was made from when that is another release (``rebuild``).
 
     Returns:
         Failures as (core, reason), including groups that raise during the build.
@@ -212,7 +216,9 @@ def install_staged(
         if progress:
             progress(i, len(groups), group.core)
         try:
-            failures.extend(_build_group(group, output_dir, asset_types, save_options, spine_options, anim_check, log))
+            failures.extend(
+                _build_group(group, output_dir, asset_types, save_options, spine_options, anim_check, log, baselines)
+            )
         except Exception as error:
             log(f"❌ {t('log.process_failed', error=error)}")
             failures.append((group.core, str(error)))

@@ -95,6 +95,10 @@ def _can_upgrade(kind: str, source: str | None, target: str | None) -> bool:
     )
 
 
+def _can_downgrade(kind: str, source: str | None, target: str | None) -> bool:
+    return _can_upgrade(kind, target, source)
+
+
 def _release_mismatch(source: Bundle, obj: Obj, name: str, version: str | None, target: str | None) -> ServiceError:
     return ServiceError(
         "mod_unity_asset_mismatch",
@@ -154,8 +158,10 @@ def _apply_target_patch(
             ):
                 retained.append(key)
                 log(f"  ⏭️ {t('log.replace_skipped_same_content', type=kind, name=name)}")
-            elif _can_upgrade(kind, version, expected):
-                tree_upgrade.write_upgrade(mine, content, counterpart, target, log)
+            elif _can_upgrade(kind, version, expected) or _can_downgrade(kind, version, expected):
+                tree_upgrade.write_upgrade(
+                    mine, content, counterpart, target, log, downgrade=_can_downgrade(kind, version, expected)
+                )
                 upgraded.append(key)
                 applied_logs.append(f"[{kind}] {name} (key: {key})")
                 log(f"  ✅ {t('log.replace_applied', type=kind, name=name)}")
@@ -170,6 +176,40 @@ def _apply_target_patch(
         matched_keys=[*result.matched_keys, *upgraded, *retained],
         skipped_keys=[*(result.skipped_keys or ()), *retained],
     )
+
+
+_STREAMED_TYPES = frozenset({"Texture2D", "Texture2DArray", "Cubemap", "AudioClip", "VideoClip"})
+
+
+def _drop_unchanged(
+    patches: Patch,
+    raw_sources: dict[AssetKey, tuple[Bundle, Obj]],
+    baselines: list[Path],
+    key_of: Callable[[Obj], AssetKey],
+    log: LogFunc,
+) -> None:
+    """Leave out the mod objects the mod did not change: the same bytes as in the official parts it was made from.
+
+    Only objects read raw (another release's, ``raw_sources``) are compared, on their serialized bytes; an object whose
+    data lives in a resource file beside it (a texture, a sound, a Mesh with a stream) is never left out this way.
+    """
+    official: dict[AssetKey, bytes] = {}
+    for path in baselines:
+        bundle = _load(path, log)
+        if bundle is None:
+            continue
+        for obj in bundle.env.objects:
+            if obj.type in REPLACEABLE_ASSET_TYPES and (key := key_of(obj)) in raw_sources:
+                official[key] = obj.get_raw_data()
+    for key in list(raw_sources):
+        obj = raw_sources[key][1]
+        if key not in official or obj.type.name in _STREAMED_TYPES:
+            continue
+        if obj.type.name == "Mesh" and (obj.read_typetree().get("m_StreamData") or {}).get("path"):
+            continue
+        if obj.get_raw_data() == official[key]:
+            raw_sources.pop(key)
+            patches.pop(key, None)
 
 
 def _read_back(path: Path, official: Bundle, asset_types: set[ReplaceAssetType]) -> None:
@@ -382,6 +422,7 @@ def rebuild(
     on_step: Callable[[str], None] | None = None,
     stale_pointers: Mapping[Path, set[pointers.Pointer]] | None = None,
     read_back: bool = False,
+    baselines: list[Path] | None = None,
 ) -> RebuildResult:
     """Transfer source assets into current target parts and save changed parts under their names.
 
@@ -406,6 +447,9 @@ def rebuild(
         stale_pointers: Known dangling references by source file. Clips carrying them keep their official counterparts.
         read_back: Whether every saved part is loaded again and its replaced objects read (``_read_back``), so a
             write the App cannot read back fails the rebuild.
+        baselines: The official parts the mod was made from, of another Unity release than the targets (another
+            server's): a mod object byte for byte the same as its counterpart there is no change, and the target
+            keeps its own. None compares nothing.
 
     Returns:
         Output pairs and transfer details, or success=False with a message and any named ServiceError.
@@ -448,6 +492,9 @@ def rebuild(
                     raw_sources[key] = (src_bundle, obj)
             patches.update(patch)
             skel_conflicts.extend(conflicts)
+
+        if baselines:
+            _drop_unchanged(patches, raw_sources, baselines, key_of, log)
 
         if skel_conflicts:
             msg = format_skel_conflicts(skel_conflicts)
