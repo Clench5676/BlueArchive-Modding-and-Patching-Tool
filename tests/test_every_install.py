@@ -203,3 +203,32 @@ def test_another_servers_mod_is_judged_against_its_own_install_and_imported_to_b
             assert sum(bool(edited(path)) for path in files) == 1
     finally:
         services.close()
+
+
+def test_a_mod_of_the_other_server_is_judged_and_updated_on_its_own_install(tmp_path):
+    from bmpt.library import fingerprint
+
+    category, core, alt, kind = CASES["portrait"]
+    roots = {"global": tmp_path / "global", "japan": tmp_path / "japan"}
+    games = {
+        "global": clone(GLOBAL, roots["global"], category, core),
+        "japan": clone(JAPAN, roots["japan"], category, core),
+    }
+    library = library_for(tmp_path, alt, "global", roots)
+    pins = {pin.server: pin for pin in library.installs()}
+    part = next(path for path in games["japan"] if edited(path) is not None)
+    (entry,) = library.add([make_mod(part, tmp_path / "upload")], pin=pins["japan"])
+
+    assert library.own_install(entry.id).key == pins["japan"].key
+    assert library.own_install(entry.id, pins["japan"]).key == pins["japan"].key
+    # judged on its own install, the shown Global one changes nothing about it
+    assert (
+        library.impacts([entry.id], pins["global"])[0]["impact"]
+        == library.impacts([entry.id], pins["japan"])[0]["impact"]
+    )
+    assert library.impacts([entry.id], pins["global"])[0]["impact"] != fingerprint.RIG_CHANGED
+
+    library.update(entry.id, pin=library.own_install(entry.id))
+
+    (stored,) = [path for path in library._paths(library._record(entry.id)) if edited(path)]
+    assert unity_releases(Bundle.load(stored)) == {"6000.3"}

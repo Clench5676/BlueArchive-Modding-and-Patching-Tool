@@ -184,6 +184,8 @@ class ImpactMixin:
         """
         if pin is None:
             return fingerprint.UNKNOWN, {}
+        # a mod of another added server is judged on its own install: its rebuild for this one follows that
+        pin = self.own_install(record["id"], pin) or pin
         try:
             files = {path.name: path for path in self._paths(record)}
             if not files:

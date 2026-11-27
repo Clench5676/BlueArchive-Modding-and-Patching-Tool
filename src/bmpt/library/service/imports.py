@@ -658,7 +658,7 @@ class ImportsMixin:
         *,
         resource_type: ResourceType | None = None,
     ) -> AddResult:
-        """Store an upload, then select each newly added mod through the normal switch flow.
+        """Store an upload, then select each newly added mod through the normal switch flow, on every install.
 
         Args:
             paths: Uploaded bundle files grouped and validated by add.
@@ -674,13 +674,19 @@ class ImportsMixin:
         added = self.add(paths, progress, pin=pin, resource_type=resource_type)
         for entry in added:
             try:
-                result = self.apply(
-                    entry.target,
-                    f"mod:{entry.id}",
-                    resource_type=entry.resource_type,
-                    pin=pin,
-                    log=log,
-                    progress=progress,
+                result = (
+                    self.apply_all(
+                        entry.target, f"mod:{entry.id}", pin, self.installs(), log, progress, entry.resource_type
+                    )
+                    if pin is not None
+                    else self.apply(
+                        entry.target,
+                        f"mod:{entry.id}",
+                        resource_type=entry.resource_type,
+                        pin=pin,
+                        log=log,
+                        progress=progress,
+                    )
                 )
             except ServiceError as error:
                 added.failed.append({"id": entry.id, **error.to_json()})

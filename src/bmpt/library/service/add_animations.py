@@ -318,7 +318,7 @@ class AddAnimationsMixin:
                 Its key must match the animation transfer's pinned install.
         """
         state = self._add_animations_state(token)
-        pin = self._current(pin)
+        pin = self.own_install(state["source"], self._current(pin))  # the install the transfer was started on
         if state["prepared"] is None or not isinstance(geometry, dict):
             raise ServiceError("bad_params", key="geometry")
         if pin.key != state["pin"]:
@@ -563,7 +563,7 @@ class AddAnimationsMixin:
                 spine_converter.DRIFT (converter_drift).
         """
         state = self._add_animations_state(token)
-        pin = self._current(pin)
+        pin = self.own_install(state["source"], self._current(pin))  # the install the transfer was started on
         if not state.get("converted") or not isinstance(geometry, dict):
             raise ServiceError("bad_params", key="geometry")
         if pin.key != state["pin"]:

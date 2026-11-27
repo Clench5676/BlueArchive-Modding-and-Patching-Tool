@@ -9,7 +9,9 @@ from typing import Any, Callable, Sequence
 from bmpt.engine import LogFunc, ProgressCallback, no_log
 from ...core.errors import ServiceError
 from ...core.logging_utils import log_failure
+from ...unity.unityfs import read_cab_names
 from .. import profiles as profiles_mod
+from ..judge import core_of
 from ..records import ApplyResult, Pin, ResourceType
 from .base import STOPPING
 
@@ -196,6 +198,63 @@ class EveryInstallMixin:
                 }
             out.append({**self._folder_of(pin, known), "kinds": kinds})
         return out
+
+    def own_install(self, mod_id: str, fallback: Pin | None = None) -> Pin | None:
+        """Return the install a library mod is made for, among the known ones; ``fallback`` when none tells.
+
+        The mod's own install is the one whose files of its core the mod's files are: the same CAB names (read from
+        the bundle headers only), else the same file names. Only installs of different servers are told apart; with
+        one server added, or when the evidence names none or several, ``fallback`` (the shown install) is the answer.
+        Its update, impact and checks are judged against this install, and its apply on the others rebuilds it.
+
+        Args:
+            mod_id: The library mod.
+            fallback: The install to answer otherwise; None uses the current install.
+        """
+        fallback = fallback or self.current_pin()
+        record = self._records.get(mod_id)
+        if record is None or record.get("resource_type") == "other":
+            return fallback
+        pins = self.installs()
+        if len({pin.server for pin in pins}) < 2:
+            return fallback
+        return self._own_install(record, pins) or fallback
+
+    def _own_install(self, record: dict[str, Any], pins: Sequence[Pin]) -> Pin | None:
+        key = (record["id"], tuple(sorted(self._mod_hashes(record).items())), tuple(pin.key for pin in pins))
+        cache = self._own_installs
+        if key in cache:
+            return cache[key]
+        paths = self._paths(record)
+        names = {path.name for path in paths}
+        cabs: set[str] = set()
+        for path in paths:
+            try:
+                cabs.update(name.lower() for name in read_cab_names(path) or ())
+            except (OSError, ValueError):
+                continue
+        by_cab, by_name = [], []
+        for pin in pins:
+            official = [path for name in names for path in self._index(pin).get(core_of(name), [])]
+            if names & {path.name for path in official}:
+                by_name.append(pin)
+            found: set[str] = set()
+            for path in dict.fromkeys(official):
+                try:
+                    found.update(name.lower() for name in read_cab_names(path) or ())
+                except (OSError, ValueError):
+                    continue
+            if cabs & found:
+                by_cab.append(pin)
+        servers = lambda found: {pin.server for pin in found}  # noqa: E731
+        own = next(
+            (found[0] for found in (by_cab, by_name) if found and len(servers(found)) == 1),
+            None,
+        )
+        if len(cache) > 1024:
+            cache.clear()
+        cache[key] = own
+        return own
 
     @staticmethod
     def _folder_of(pin: Pin, pins: Sequence[Pin]) -> dict[str, Any]:

@@ -132,6 +132,7 @@ class ModLibrary(
         self._write_check = write_check
         self._game_write_gate = game_write_gate
         self._catalog_write_gate = catalog_write_gate
+        self._own_installs: dict[tuple, Pin | None] = {}  # own_install, by mod files and installs
         self._lock = _LibraryLock()
         self._hashes = Fingerprints()
         # cross-bundle pointers of a file by its SHA-1, and the objects of a game file's CABs by its revision
