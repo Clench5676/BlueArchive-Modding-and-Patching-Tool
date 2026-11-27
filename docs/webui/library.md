@@ -48,6 +48,18 @@ submit and are refused with `folder_changed` when the folders changed meanwhile)
 and Japan folders the settings name, then every install with a configuration record whose folder exists; without a
 current install the switch still works over the others.
 
+**Every added folder.** A choice goes to every known install (`apply_all`, `restore_all`): the shown one first, whose
+refusal or failure is the call's; then each other one, where a mod made for another server is rebuilt against that
+install's own official files. A failure there is kept on that install's entry (its error, and the entry left for the
+switch's retry) and the next install proceeds; an install without the alt's files of the kind is skipped. The result's
+`elsewhere` lists those installs (`{install, server, name, error | missing}`, `name` only when two installs share a
+server), and `student.get` gives the same per alt and kind from the saved choices (`elsewhere`). A library mod's own
+install (`own_install`: the install whose files of its core have the mod's CAB names, else its file names) is where
+its update, compatibility checks and game-update impact are judged; a rebuild for another server's install leaves out
+the objects equal to their counterparts in the mod's own official parts, and Mesh and AnimationClip move between the
+Unity releases both ways. An import is judged against the shown install, or against another added one that takes its
+files as they are (its own server's). The file source only picks which server's students the App shows.
+
 What a switch replaces is always kept:
 
 - **An official file** is kept in `originals/<file name>` on replacement. Candidates include a kept copy, the game
