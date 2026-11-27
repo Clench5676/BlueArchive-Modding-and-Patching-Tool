@@ -1027,7 +1027,8 @@ class ImpactMixin:
         preparation the first screen depends on (``prepare_catalogs``: a journal to recover, an updated official
         catalog to accept, a changed live catalog, the move to the catalog). ``rebuild``: the work after the first
         screen (costume builds of an older rule, outputs of another builder, a reapply after a checked update).
-        ``retry``: entries whose last write failed, not tried again under this build of the App (``_failed_writes``):
+        ``retry``: entries of any known install whose last write failed, not tried again under this build of the App
+        (``_failed_writes``):
         the start writes them again (``retry_failed``), without asking; after the check while ``due``.
 
         Args:
@@ -1050,7 +1051,7 @@ class ImpactMixin:
         version = self.resource_version(pin)
         config = self.profiles.read() or {}
         try:
-            out["retry"] = bool(self._failed_writes(pin, config))
+            out["retry"] = any(self._failed_writes(known, config) for known in [pin, *self.installs()])
         except (OSError, ServiceError) as error:
             log_failure(logger, logging.DEBUG, "Could not look for entries whose last write failed", error)
         seen = ((config.get("folders") or {}).get(pin.key) or {}).get("resource") or {}

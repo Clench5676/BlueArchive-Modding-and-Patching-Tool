@@ -618,7 +618,8 @@ class JobsMixin:
     def submit_retry_failed(self) -> str:
         """Submit ``mods.retryFailed``: at the start, write again the entries whose last write failed.
 
-        The entries are those of the current install (``retry_failed``); each is tried once under this build. A
+        The entries are those of every known install, the current one first (``retry_failed``); each is tried once
+        under this build. A
         class 3 writer after the first screen, resumable like the rebuilds.
 
         Returns:
@@ -629,16 +630,20 @@ class JobsMixin:
         """
         library = self.library
         pin = self._current_pin(library)
+        pins = [pin, *(known for known in library.installs() if known.key != pin.key)]
         count = _Count()
 
         def run(log: Any, progress: Any, step_out: Callable[[], bool]) -> Any:
             steps = _Steps(step_out)
             self._check_pin(library, pin)
             self.check_classic()
-            result = library.retry_failed(
-                pin, log=log, progress=self._progress(count.phase(progress)), cancel=steps.check
-            )
-            steps.end()
+            result = None
+            for known in pins:
+                done = library.retry_failed(
+                    known, log=log, progress=self._progress(count.phase(progress)), cancel=steps.check
+                )
+                result = result or done
+                steps.end()
             return result
 
         with self.classic.starting():
@@ -646,7 +651,7 @@ class JobsMixin:
             return self.submit("mods.retryFailed", run, writes="game", library=library, rank=START, resumable=True)
 
     def submit_apply(self, alt: str, source: str, resource_type: str = "portrait") -> str:
-        """Submit ``actions.apply``: one entry of the current install, pinned at submit.
+        """Submit ``actions.apply``: one entry on every known install, the current one first, pinned at submit.
 
         Args:
             alt: The alt key.
@@ -664,18 +669,19 @@ class JobsMixin:
             raise ServiceError("bad_params", kind=resource_type)
         library = self.library
         pin = self._current_pin(library)
+        pins = library.installs()
 
         def run(log: Any, progress: Any) -> Any:
             self._check_pin(library, pin)
-            return library.apply(alt, source, log=log, progress=progress, resource_type=resource_type, pin=pin)
+            return library.apply_all(alt, source, pin, pins, log=log, progress=progress, resource_type=resource_type)
 
         with self.classic.starting():
-            if self.classic_open() and library.would_write(alt, source, resource_type, pin=pin, setting=True):
+            if self.classic_open() and library.would_write_any(alt, source, resource_type, [pin, *pins], setting=True):
                 raise ServiceError("classic_open")
             return self.submit("apply", run, writes="game", library=library)
 
     def submit_restore(self, alt: str, resource_type: str = "portrait") -> str:
-        """Submit ``actions.restore``: one entry of the current install back to official, pinned at submit.
+        """Submit ``actions.restore``: one entry back to official on every known install, pinned at submit.
 
         A restore that writes nothing (the files are official already) is allowed while a classic window is open;
         if it turns out to write after all (the full judgement finds a file changed), the write itself is refused
@@ -695,13 +701,14 @@ class JobsMixin:
             raise ServiceError("bad_params", kind=resource_type)
         library = self.library
         pin = self._current_pin(library)
+        pins = library.installs()
 
         def run(log: Any, progress: Any) -> Any:
             self._check_pin(library, pin)
-            return library.restore(alt, log=log, resource_type=resource_type, pin=pin, progress=progress)
+            return library.restore_all(alt, pin, pins, log=log, resource_type=resource_type, progress=progress)
 
         with self.classic.starting():
-            if self.classic_open() and library.would_write(alt, "official", resource_type, pin=pin):
+            if self.classic_open() and library.would_write_any(alt, "official", resource_type, [pin, *pins]):
                 raise ServiceError("classic_open")
             return self.submit("restore", run, writes="game", library=library)
 

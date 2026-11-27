@@ -288,6 +288,11 @@
 			"cancel": "取消",
 			"inUse": "使用中"
 		},
+		"elsewhere": {
+			"line": "{folder}：{reason}",
+			"folder": "{server}（{name}）",
+			"missing": "沒有這位學生的檔案"
+		},
 		"mods": {
 			"switch": "啟用 Mod",
 			"guide": "說明",
@@ -821,7 +826,7 @@
 				"off": "關閉"
 			},
 			"server": {
-				"label": "伺服器",
+				"label": "顯示的學生",
 				"global": "國際服",
 				"japan": "日服"
 			},

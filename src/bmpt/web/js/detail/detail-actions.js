@@ -10,7 +10,7 @@ import { QUEUEABLE, refused } from "../mods/mod-switch.js";
 import { rpc, spinePrefix, waitJob } from "../core/api.js";
 import { T, errorText } from "../core/i18n.js";
 import { forget } from "./thumbs.js";
-import { isApplied, coreOf, sourceOf } from "../mods/switch-sources.js";
+import { isApplied, coreOf, sourceOf, elsewhereLines } from "../mods/switch-sources.js";
 import { $ } from "../core/util.js";
 import {
   ctx,
@@ -181,9 +181,12 @@ export async function job(method, params, options = {}) {
       else notify(errorText(refusal), { kind: "error", error: refusal });
     } else if (ok) {
       // an apply while mods are off only saves the choice, without a notice, like any other saved choice
-      const lines = [result?.kept_current && T("mods.keptCurrent"), result?.incomplete && T("mods.incomplete")].filter(
-        Boolean,
-      );
+      // an added game folder that did not take the choice says so in a line of its own; the others went ahead
+      const lines = [
+        result?.kept_current && T("mods.keptCurrent"),
+        result?.incomplete && T("mods.incomplete"),
+        ...elsewhereLines(result?.elsewhere, T),
+      ].filter(Boolean);
       if (lines.length) void notice(lines.join("\n"));
     }
     resumeChanged();

@@ -191,6 +191,8 @@ def register(rpc: RpcRegistry, s: Services) -> None:
                     "configured": configured_of(v.key),
                     "previewSources": preview_sources_of(v.key),
                     "selection": selection_of(v.key),
+                    # what the other added game folders hold for this alt: a failed write there, or no such file
+                    "elsewhere": elsewhere_of(v.key),
                 }
             ),
             # when the newest of its own mods was added (ISO), for the student list's "recently added" sort
@@ -279,6 +281,12 @@ def register(rpc: RpcRegistry, s: Services) -> None:
             return s.library.selection(key)
         except ServiceError:
             return {}
+
+    def elsewhere_of(key: str) -> list:
+        try:
+            return s.library.elsewhere(key)
+        except ServiceError:
+            return []
 
     def preview_source_valid(
         alt: str, resource_type: str, source: str, mods: dict | None = None, alts: dict | None = None

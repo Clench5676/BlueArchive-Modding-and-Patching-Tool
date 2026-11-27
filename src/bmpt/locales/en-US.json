@@ -288,6 +288,11 @@
 			"cancel": "Cancel",
 			"inUse": "In Use"
 		},
+		"elsewhere": {
+			"line": "{folder}: {reason}",
+			"folder": "{server} ({name})",
+			"missing": "No files of this student"
+		},
 		"mods": {
 			"switch": "Enable Mods",
 			"guide": "Guide",
@@ -821,7 +826,7 @@
 				"off": "Off"
 			},
 			"server": {
-				"label": "Server",
+				"label": "Students From",
 				"global": "Global",
 				"japan": "Japan"
 			},

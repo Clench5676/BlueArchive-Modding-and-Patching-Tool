@@ -562,19 +562,23 @@ function rows({ builtSize = null, sizeError = null } = {}) {
       ),
     );
   } else {
-    add(
-      radioRow(
-        "Server",
-        0,
-        T("settings.server.label"),
-        [
-          ["windows_global", T("settings.server.global")],
-          ["windows_japan", T("settings.server.japan")],
-        ],
-        p.fileSource,
-        (v) => set("fileSource", v),
-      ),
-    );
+    // which server's students the App shows; mods go to every added folder whatever it says, so with one folder
+    // (the choice follows it) the row is left out
+    const shownRegion = p.fileSource === "windows_japan" ? "japan" : "global";
+    if ((p.gameDirs.global && p.gameDirs.japan) || !p.gameDirs[shownRegion])
+      add(
+        radioRow(
+          "Server",
+          0,
+          T("settings.server.label"),
+          [
+            ["windows_global", T("settings.server.global")],
+            ["windows_japan", T("settings.server.japan")],
+          ],
+          p.fileSource,
+          (v) => set("fileSource", v),
+        ),
+      );
     for (const region of ["global", "japan"]) {
       const dir = p.gameDirs[region];
       add(

@@ -38,6 +38,7 @@ from .copies import CopiesMixin
 from .costumes import CostumesMixin
 from .editing import EditingMixin
 from .enable import EnableMixin
+from .every_install import EveryInstallMixin
 from .folders import FoldersMixin
 from .add_animations import AddAnimationsMixin
 from .impact import ImpactMixin
@@ -71,6 +72,7 @@ class ModLibrary(
     CatalogMixin,
     CostumesMixin,
     SwitchingMixin,
+    EveryInstallMixin,
     CopiesMixin,
     EnableMixin,
     EditingMixin,

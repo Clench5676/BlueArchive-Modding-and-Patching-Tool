@@ -158,6 +158,8 @@ class ApplyResult(JsonResult):
     deferred: bool = False  # mods are off: the source is configured and applied when mods are on
     kept_current: bool = False
     incomplete: bool = False
+    # the other installs that did not take the choice (``apply_all``): {install, server, error | missing}
+    elsewhere: list[dict] = field(default_factory=list)
 
 
 @dataclass(frozen=True)

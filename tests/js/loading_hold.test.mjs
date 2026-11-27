@@ -298,6 +298,7 @@ function detailHarness(overrides = {}) {
     reload: async () => {},
     QUEUEABLE: [],
     errorText: String,
+    elsewhereLines: () => [],
     refused() {},
     overwrittenMessage() {},
     resumeChanged() {},

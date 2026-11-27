@@ -1,6 +1,7 @@
 // Exercise the detail job's orchestration with stand-ins for the rendered screen and RPC transport.
 import { modJob, progressName, steadyFraction } from "../../src/bmpt/web/js/core/job-progress.js";
 import { setStrings, T as translate } from "../../src/bmpt/web/js/core/i18n.js";
+import { elsewhereLines } from "../../src/bmpt/web/js/mods/switch-sources.js";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -29,6 +30,7 @@ function harness(overrides = {}) {
       return Promise.resolve();
     },
     modJob,
+    elsewhereLines,
     modLabel: (m) => m?.label || "",
     progressName,
     steadyFraction,
@@ -328,6 +330,24 @@ test("an apply adds no notice, while mods are off (only saved) or on", async () 
     assert.equal(await h.job("actions.apply", { alt: "v", source: "mod:a" }), true);
     assert.deepEqual(h.notices, [], JSON.stringify(result));
   }
+});
+
+test("an added folder that did not take the apply says so in a line of its own", async () => {
+  const h = harness({
+    T: (key, params) => (params ? `${key} ${JSON.stringify(params)}` : key),
+    waitJob: async () => ({
+      files: ["a"],
+      elsewhere: [
+        { server: "japan", name: null, error: { code: "game_running", params: {} } },
+        { server: "global", name: "Other", missing: true },
+      ],
+    }),
+  });
+  assert.equal(await h.job("actions.apply", { alt: "v", source: "mod:a" }), true);
+  assert.equal(h.notices.length, 1);
+  const [japan, global] = h.notices[0].split("\n");
+  assert.match(japan, /^elsewhere\.line .*settings\.server\.japan.*error\.game_running/);
+  assert.match(global, /elsewhere\.folder .*Other.*elsewhere\.missing/);
 });
 
 test("an apply that failed shows its error and no saved notice; a failing reload after a saved choice still reports both", async () => {

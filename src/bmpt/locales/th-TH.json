@@ -288,6 +288,11 @@
 			"cancel": "ยกเลิก",
 			"inUse": "ใช้งานอยู่"
 		},
+		"elsewhere": {
+			"line": "{folder}: {reason}",
+			"folder": "{server} ({name})",
+			"missing": "ไม่มีไฟล์ของนักเรียนคนนี้"
+		},
 		"mods": {
 			"switch": "เปิดใช้ Mod",
 			"guide": "คำแนะนำ",
@@ -821,7 +826,7 @@
 				"off": "ปิด"
 			},
 			"server": {
-				"label": "เซิร์ฟเวอร์",
+				"label": "นักเรียนที่แสดง",
 				"global": "โกลบอล",
 				"japan": "ญี่ปุ่น"
 			},
