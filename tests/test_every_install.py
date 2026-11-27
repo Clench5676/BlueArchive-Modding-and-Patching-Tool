@@ -63,7 +63,7 @@ def make_mod(official: Path, out_dir: Path) -> Path:
             data.save()
             break
     path = out_dir / official.name
-    path.write_bytes(next(iter(env.files.values())).save(packer="lz4"))
+    path.write_bytes(next(iter(env.files.values())).save(packer="original"))
     return path
 
 
@@ -155,3 +155,51 @@ def test_an_install_without_the_student_is_skipped_and_one_that_fails_keeps_its_
     (other,) = library.elsewhere("hoshino", shown)
     assert other["kinds"]["portrait"]["error"]["code"] == failure["error"]["code"]
     assert other["kinds"]["portrait"]["pending"] is True
+
+
+@pytest.mark.parametrize("shown", ["global", "japan"])
+def test_another_servers_mod_is_judged_against_its_own_install_and_imported_to_both(tmp_path, shown):
+    from bmpt.webui.api import build_api
+    from bmpt.webui.services import Services
+
+    category, core, alt, kind = CASES["portrait"]
+    own = "japan" if shown == "global" else "global"
+    roots = {"global": tmp_path / "global", "japan": tmp_path / "japan"}
+    games = {
+        "global": clone(GLOBAL, roots["global"], category, core),
+        "japan": clone(JAPAN, roots["japan"], category, core),
+    }
+    part = next(path for path in games[own] if edited(path) is not None)
+    upload = make_mod(part, tmp_path / "upload")
+    library = library_for(tmp_path, alt, shown, roots)
+    library.settings.set("output_dir", str(tmp_path / "exports"))
+    services = Services(
+        library.settings, tmp_path / "app", cache=object(), game=object(), catalog=library.catalog, library=library
+    )
+    api = build_api(services)
+
+    def call(name, **params):
+        answer = api.call(name, params)
+        assert "error" not in answer, answer
+        return answer["result"]
+
+    def finish(job):
+        assert services.jobs.wait(job, 60)
+        state = call("jobs.get", id=job)
+        assert state["state"] == "done", state
+        return state["result"]
+
+    try:
+        (row,) = finish(call("import.analyze", paths=[str(upload)], recursive=False))["entries"]
+        # judged against the install of its own server: whole files there, no conversion
+        assert row["state"] == "ready" and row["target"]["server"] == own, row
+        options = {**call("import.options"), "outputFolder": None, "enableAfterImport": True}
+        (item,) = finish(
+            call("import.run", ids=[row["id"]], options=options, revision=services.batch_import._revision)
+        )["results"]
+        assert item["outcome"] == "imported" and item["applied"], item
+        assert "elsewhere" not in item, item
+        for files in games.values():
+            assert sum(bool(edited(path)) for path in files) == 1
+    finally:
+        services.close()

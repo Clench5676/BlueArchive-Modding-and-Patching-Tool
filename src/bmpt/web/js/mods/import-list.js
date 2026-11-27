@@ -2,7 +2,7 @@
 // copy, state badge, details and checkbox; the thumbnails of the incoming and current art; the preview on the left with
 // its source and character controls; and the empty-list message. The factory takes the page's state P and the page
 // functions it calls, and keeps no state of its own.
-import { importStatus } from "./switch-sources.js";
+import { importStatus, elsewhereLines } from "./switch-sources.js";
 import { importGroups } from "./import-groups.js";
 import * as NGUI from "../ui/ngui.js";
 import { spineBase, spinePrefix } from "../core/api.js";
@@ -490,7 +490,13 @@ export function createImportList(P, page) {
           return item?.reason
             ? [item.configured && T(importStatus(item)), resultNote(item, entry)].filter(Boolean).join(" - ")
             : ["imported", "updated", "unchanged"].includes(item?.outcome)
-              ? [T(importStatus(item)), item.kept_current && T("mods.keptCurrent")].filter(Boolean).join(" - ")
+              ? [
+                  T(importStatus(item)),
+                  item.kept_current && T("mods.keptCurrent"),
+                  ...elsewhereLines(item.elsewhere, T),
+                ]
+                  .filter(Boolean)
+                  .join(" - ")
               : "";
         })
       : group.entries.map(rowNote);

@@ -172,6 +172,8 @@ class Candidate:
     previewed: bool = False
     # the trusted package manifest beside this row's files that lists them all (``ba_mod.read``)
     package: dict | None = None
+    # the install the row was judged against (``_judge_own``): the mod's own server's when that one is added
+    pin: Any = None
 
 
 @dataclass
