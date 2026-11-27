@@ -460,8 +460,10 @@ def test_library_staging_folders_take_writes(sandboxed, tmp_path, monkeypatch):
     (tmp_path / "temp").mkdir()
     staging = Path(tempfile.mkdtemp(prefix=devmode.LIBRARY_STAGING_PREFIX))
     devmode.check_write(staging / "targets" / "a.bundle")
+    devmode.check_read(staging / "targets" / "a.bundle")  # what an apply builds there is read back
     for path in (tmp_path / "temp" / "a.bundle", tmp_path / "temp" / "bamt_adb_cache" / "a.bundle"):
         expect_outside(lambda: devmode.check_write(path))
+        expect_outside(lambda: devmode.check_read(path))
 
 
 def test_game_files_are_written_in_writable_folders_only(sandboxed, monkeypatch):
