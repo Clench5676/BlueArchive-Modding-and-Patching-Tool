@@ -122,6 +122,28 @@ def test_unknown_nested_fields_are_refused(source, item, message):
         upgrade_tree({"m_FloatCurves": [source]}, node)
 
 
+def test_a_downgrade_leaves_out_only_additions_at_their_defaults():
+    node = field("Base", "AnimationClip", array("m_FloatCurves", "FloatCurve", field("curve")))
+    assert upgrade_tree({"m_FloatCurves": [{"curve": 1, "flags": 0}]}, node, downgrade=True) == {
+        "m_FloatCurves": [{"curve": 1}]
+    }
+    # a value the older release cannot hold would be lost: refused, as without the downgrade
+    with pytest.raises(TreeUpgradeError, match=r"No target field for AnimationClip.m_FloatCurves.\[\].flags"):
+        upgrade_tree({"m_FloatCurves": [{"curve": 1, "flags": 16}]}, node, downgrade=True)
+    with pytest.raises(TreeUpgradeError, match=r"No target field for AnimationClip.m_FloatCurves.\[\].flags"):
+        upgrade_tree({"m_FloatCurves": [{"curve": 1, "flags": 0}]}, node)
+    mesh = field("Base", "Mesh", array("m_SubMeshes", "SubMesh", field("count")))
+    lod = {
+        "m_LodSelectionCurve": {"m_LodSlope": 0.0, "m_LodBias": 0.0},
+        "m_NumLevels": 1,
+        "m_SubMeshes": [{"m_Levels": [{"m_IndexStart": 0, "m_IndexCount": 0}]}],
+    }
+    source = {"m_SubMeshes": [{"count": 1}], "m_CookingOptions": 30, "m_MeshLodInfo": lod}
+    assert upgrade_tree(source, mesh, downgrade=True) == {"m_SubMeshes": [{"count": 1}]}
+    with pytest.raises(TreeUpgradeError, match="m_MeshLodInfo"):
+        upgrade_tree({**source, "m_MeshLodInfo": {**lod, "m_NumLevels": 2}}, mesh, downgrade=True)
+
+
 def test_byte_arrays_and_pairs_keep_their_values():
     node = field(
         "Base",

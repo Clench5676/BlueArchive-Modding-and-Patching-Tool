@@ -117,18 +117,15 @@ def test_unity_release_takes_major_and_minor():
 
 
 @pytest.mark.parametrize("kind", ["AnimationClip", "Mesh"])
-def test_a_changed_raw_object_is_refused_when_updating_back_to_the_old_release(tmp_path, next_release, kind):
+def test_a_changed_raw_object_moves_back_to_the_old_release_when_nothing_is_lost(tmp_path, next_release, kind):
+    # another server's mod of the newer release: the older layout takes it, its additions all at their defaults
     pattern, edit = CASES[kind]
     target = official(pattern, kind)
     mod = make_mod(target, tmp_path / "mod.bundle", kind, edit)
     next_release.add(mod)
     result = run(mod, target, tmp_path / "out", {"Texture2D", "TextAsset", "Mesh", "AnimationClip"})
-    assert not result.success and not result.file_pairs
-    assert result.error.code == "mod_unity_asset_mismatch"
-    assert result.error.params["type"] == kind
-    assert result.error.params["name"]
-    assert (result.error.params["version"], result.error.params["expected"]) == ("6000.0", "2021.3")
-    assert not list((tmp_path / "out").iterdir())
+    assert result.success, result.message
+    assert result.file_pairs
 
 
 @pytest.mark.parametrize("kind", ["AnimationClip", "Mesh"])

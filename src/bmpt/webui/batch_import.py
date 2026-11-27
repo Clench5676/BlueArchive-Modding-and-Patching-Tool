@@ -205,7 +205,7 @@ class BatchImport(JudgeMixin):
                 assignment = self._assignments.get(candidate.entry["id"])
                 if assignment and assignment[0] == candidate.identity:
                     candidate.entry["assigned_alt"] = assignment[1]
-                self._judge(candidate, library, pin, log)
+                self._judge_own(candidate, library, pin, log)
                 self._recognize_legacy(candidate, library)
                 self._restore_completed(candidate, library, pin)
                 entries.append(candidate)
@@ -356,7 +356,7 @@ class BatchImport(JudgeMixin):
             identity = self._identity_of(fresh.files)
             if identity != fresh.identity:
                 raise ServiceError("entry_changed")
-            self._judge(fresh, library, pin, log)
+            self._judge_own(fresh, library, pin, log)
             self._recognize_legacy(fresh, library)
             self._restore_completed(fresh, library, pin)
             selected_paths = {path for c in self._latest.values() for path in c.files.values()}
@@ -498,7 +498,7 @@ class BatchImport(JudgeMixin):
         try:
             originals = (
                 library.preview_complements(
-                    core_name, list(candidate.files), pin=pin, files={} if left else candidate.files
+                    core_name, list(candidate.files), pin=candidate.pin or pin, files={} if left else candidate.files
                 )
                 if pin
                 else []
@@ -617,7 +617,7 @@ class BatchImport(JudgeMixin):
                                 else "add",
                                 "check",
                             )
-                            self._judge(
+                            self._judge_own(
                                 fresh,
                                 library,
                                 pin,
@@ -691,11 +691,14 @@ class BatchImport(JudgeMixin):
                                                 fresh.files,
                                                 fresh.entry["assigned_alt"],
                                                 fresh.entry["resource_type"],
-                                                pin=pin,
+                                                pin=fresh.pin or pin,
                                             )
                                             if fresh.entry.get("assigned_alt")
                                             else library.add_files(
-                                                fresh.entry["resource_type"], paths, pin=pin, direct=bool(fresh.direct)
+                                                fresh.entry["resource_type"],
+                                                paths,
+                                                pin=fresh.pin or pin,
+                                                direct=bool(fresh.direct),
                                             )
                                         )
                                     entries = [*added, *added.duplicates]
@@ -742,6 +745,7 @@ class BatchImport(JudgeMixin):
                                                 settings=settings,
                                                 backup=options["createBackup"],
                                                 log=log,
+                                                pins=library.installs(),
                                             )
                                         # A successful apply configures the source, including deferred applies.
                                         item["configured"] = True
@@ -750,6 +754,8 @@ class BatchImport(JudgeMixin):
                                             item["kept_current"] = True
                                         if applied.incomplete:
                                             item["incomplete"] = True
+                                        if applied.elsewhere:
+                                            item["elsewhere"] = applied.elsewhere
                                     self._complete(candidate, library, pin, mod.id)
                         except ServiceError as error:
                             item.update(

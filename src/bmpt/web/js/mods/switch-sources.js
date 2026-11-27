@@ -391,3 +391,39 @@ export function popupMode(shownStudent, v, kind = "portrait", enabled = true, st
   const start = listed.some((c) => c.key === want) ? want : "self";
   return { start, button: "popup.save", set };
 }
+
+/**
+ * The other added game folders that did not take an alt's choice of a kind (student.get's elsewhere): a failed
+ * write there, or no file of the kind there while this folder has a mod or another alt's files configured.
+ * @param {object} v The alt.
+ * @param {string} kind The resource type.
+ * @returns {{server: string, name: string|null, error: object|null}[]} One item per folder (``name`` set when
+ *     another added folder is of the same server); ``error`` null for a folder without the file.
+ */
+export function elsewhereProblems(v, kind) {
+  const set = v?.selection?.[kind]?.source;
+  return (v?.elsewhere || [])
+    .map((item) => {
+      const state = item.kinds?.[kind];
+      if (!state) return null;
+      const error = state.error || null;
+      if (!error && !(state.missing && set && set !== "official")) return null;
+      return { server: item.server, name: item.name || null, error };
+    })
+    .filter(Boolean);
+}
+
+/**
+ * One line per folder of an apply's elsewhere (or of elsewhereProblems): the folder, then why it did not take it.
+ * @param {{server: string, name?: string|null, error?: object|null, missing?: boolean}[]} items The folders.
+ * @param {(key: string, params?: object) => string} T The locale lookup.
+ * @returns {string[]} The lines.
+ */
+export function elsewhereLines(items, T) {
+  return (items || []).map((item) => {
+    const server = T(`settings.server.${item.server}`);
+    const folder = item.name ? T("elsewhere.folder", { server, name: item.name }) : server;
+    const reason = item.error ? T(`error.${item.error.code}`, item.error.params) : T("elsewhere.missing");
+    return T("elsewhere.line", { folder, reason });
+  });
+}

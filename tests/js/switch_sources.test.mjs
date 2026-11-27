@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import {
+  elsewhereProblems,
   chibiSource,
   chibiUrl,
   appliedKey,
@@ -869,4 +870,21 @@ test("saved previews and game intent remain independent for every asset kind", a
     v.configured[kind] = null;
     assert.equal(selectionStatus(v, kind), "status.applied");
   }
+});
+
+test("the other added folders: a failed write always, a folder without the file only under a configured mod", () => {
+  const elsewhere = [
+    { server: "japan", name: null, kinds: { portrait: { source: "mod:a", error: { code: "game_running" } } } },
+    { server: "global", name: "Two", kinds: { portrait: { missing: true }, memorialLobby: { source: null } } },
+  ];
+  const v = { selection: { portrait: { source: "mod:a" } }, elsewhere };
+  assert.deepEqual(elsewhereProblems(v, "portrait"), [
+    { server: "japan", name: null, error: { code: "game_running" } },
+    { server: "global", name: "Two", error: null },
+  ]);
+  assert.deepEqual(elsewhereProblems({ ...v, selection: { portrait: { source: "official" } } }, "portrait"), [
+    { server: "japan", name: null, error: { code: "game_running" } },
+  ]);
+  assert.deepEqual(elsewhereProblems(v, "memorialLobby"), []);
+  assert.deepEqual(elsewhereProblems({}, "portrait"), []);
 });

@@ -447,6 +447,8 @@ def build_api(s: Services) -> RpcRegistry:
                 if s.jobs.busy():
                     raise ServiceError("busy")
                 st.set("game_resource_dir" if key.endswith("global") else "game_resource_dir_japan", str(path))
+                if st.game_dir() is None:  # the students shown follow the only folder added
+                    st.set("file_source", "windows_global" if key.endswith("global") else "windows_japan")
                 st.save()
                 s.reload_game()
         elif key == "outputDir":

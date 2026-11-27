@@ -148,6 +148,9 @@ class FakeLibrary:
     def state(self, key, pin=None):
         return {"applied": "official", "crc": "ok"}
 
+    def elsewhere(self, key, first=None):
+        return []
+
     def selection(self, key, pin=None):
         return {}
 

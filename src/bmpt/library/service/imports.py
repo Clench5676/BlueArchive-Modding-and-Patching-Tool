@@ -619,6 +619,7 @@ class ImportsMixin:
         backup: bool,
         log: LogFunc = no_log,
         progress: ProgressCallback | None = None,
+        pins: list[Pin] | None = None,
     ) -> ApplyResult:
         """Apply with one import's save settings, retaining the normal switch and transaction checks.
 
@@ -634,10 +635,14 @@ class ImportsMixin:
             backup: Whether this import's game writes also preserve adjacent .backup files.
             log: Receives user-facing operation messages.
             progress: Receives apply progress; None disables reporting.
+            pins: Every known install: the choice goes to each, ``pin`` first (``apply_all``); None applies on
+                ``pin`` only.
         """
         previous = self.settings
         self.settings = settings
         try:
+            if pins is not None:
+                return self.apply_all(alt_id, source, pin, pins, log, progress, resource_type, create_backup=backup)
             return self.apply(
                 alt_id, source, resource_type=resource_type, pin=pin, log=log, progress=progress, create_backup=backup
             )
@@ -653,7 +658,7 @@ class ImportsMixin:
         *,
         resource_type: ResourceType | None = None,
     ) -> AddResult:
-        """Store an upload, then select each newly added mod through the normal switch flow.
+        """Store an upload, then select each newly added mod through the normal switch flow, on every install.
 
         Args:
             paths: Uploaded bundle files grouped and validated by add.
@@ -669,13 +674,19 @@ class ImportsMixin:
         added = self.add(paths, progress, pin=pin, resource_type=resource_type)
         for entry in added:
             try:
-                result = self.apply(
-                    entry.target,
-                    f"mod:{entry.id}",
-                    resource_type=entry.resource_type,
-                    pin=pin,
-                    log=log,
-                    progress=progress,
+                result = (
+                    self.apply_all(
+                        entry.target, f"mod:{entry.id}", pin, self.installs(), log, progress, entry.resource_type
+                    )
+                    if pin is not None
+                    else self.apply(
+                        entry.target,
+                        f"mod:{entry.id}",
+                        resource_type=entry.resource_type,
+                        pin=pin,
+                        log=log,
+                        progress=progress,
+                    )
                 )
             except ServiceError as error:
                 added.failed.append({"id": entry.id, **error.to_json()})

@@ -443,7 +443,7 @@ def register(rpc: RpcRegistry, s: Services) -> None:
     @rpc.method("actions.update")
     def actions_update(mod: str) -> str:
         library = s.library
-        pin = s._current_pin(library)
+        pin = library.own_install(mod, s._current_pin(library))
         return s.submit(
             "update",
             lambda log, progress: library.update(mod, log=log, progress=progress, pin=pin),
@@ -470,7 +470,7 @@ def register(rpc: RpcRegistry, s: Services) -> None:
     @rpc.method("actions.useOfficialSkeleton")
     def actions_use_official_skeleton(mod: str, geometry: Any = None) -> str:
         library = s.library
-        pin = s._current_pin(library)
+        pin = library.own_install(mod, s._current_pin(library))
         return s.submit(
             "remap", lambda log, progress: library.remap(mod, log=log, progress=progress, pin=pin, geometry=geometry)
         )
@@ -482,7 +482,7 @@ def register(rpc: RpcRegistry, s: Services) -> None:
         See ``ModLibrary.old_rig``; it is accepted or discarded as a remap's.
         """
         library = s.library
-        pin = s._current_pin(library)
+        pin = library.own_install(mod, s._current_pin(library))
         return s.submit("remap", lambda log, progress: library.old_rig(mod, log=log, progress=progress, pin=pin))
 
     def spine_licensed() -> None:
@@ -499,7 +499,7 @@ def register(rpc: RpcRegistry, s: Services) -> None:
         """
         spine_licensed()
         library = s.library
-        pin = s._current_pin(library)
+        pin = library.own_install(mod, s._current_pin(library))
         return s.submit("remap", lambda log, progress: library.add_animations(mod, log=log, progress=progress, pin=pin))
 
     @rpc.method("actions.addAnimationsBuild")
@@ -580,7 +580,7 @@ def register(rpc: RpcRegistry, s: Services) -> None:
     @rpc.method("actions.redrawn")
     def actions_redrawn(mod: str, geometry: Any) -> str:
         library = s.library
-        pin = s._current_pin(library)
+        pin = library.own_install(mod, s._current_pin(library))
 
         def check(log: Any, progress: Any) -> Any:
             progress({"current": 1, "total": 1, "step": "import.step.check"})
@@ -605,12 +605,12 @@ def register(rpc: RpcRegistry, s: Services) -> None:
     @rpc.method("actions.compatibilityStamp")
     def actions_compatibility_stamp(mod: str) -> str:
         library = s.library
-        return library.compatibility_stamp(mod, pin=s._current_pin(library))
+        return library.compatibility_stamp(mod, pin=library.own_install(mod, s._current_pin(library)))
 
     @rpc.method("actions.compatibility")
     def actions_compatibility(mod: str) -> str:
         library = s.library
-        pin = s._current_pin(library)
+        pin = library.own_install(mod, s._current_pin(library))
         return s.submit("compatibility", lambda log, progress: library.compatibility(mod, pin=pin, progress=progress))
 
     @rpc.method("jobs.get")

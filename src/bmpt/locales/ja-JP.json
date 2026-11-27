@@ -288,6 +288,11 @@
 			"cancel": "キャンセル",
 			"inUse": "使用中"
 		},
+		"elsewhere": {
+			"line": "{folder}：{reason}",
+			"folder": "{server}（{name}）",
+			"missing": "この生徒のファイルがありません"
+		},
 		"mods": {
 			"switch": "MODを有効化",
 			"guide": "ご案内",
@@ -821,7 +826,7 @@
 				"off": "OFF"
 			},
 			"server": {
-				"label": "サーバー",
+				"label": "表示する生徒",
 				"global": "グローバル版",
 				"japan": "日本版"
 			},

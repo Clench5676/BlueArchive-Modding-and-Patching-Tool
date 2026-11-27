@@ -5,6 +5,8 @@ from __future__ import annotations
 import hashlib
 import logging
 import os
+from copy import deepcopy
+from dataclasses import fields
 from pathlib import Path
 from typing import Any
 
@@ -386,6 +388,43 @@ class JudgeMixin:
     def _identity_of(self, files: dict[str, Path]) -> frozenset:
         """What an import row's files are: per file its core, part and content."""
         return frozenset((core_of(name), part_of(name), self._hashes.get(path).sha1) for name, path in files.items())
+
+    def _judge_own(self, candidate: Candidate, library: Any, pin: Any, log: Any = no_log, **options: Any) -> Any:
+        """Judge a row against the shown install, or against another added install that takes it as it is.
+
+        A mod made for the other server is converted or rebuilt on the shown install (or refused there). When another
+        added install takes it as it is (``ready``: its own server's), the row is judged and stored against that one;
+        the apply then rebuilds it for each install (``apply_all``). A source the user chose stays judged here.
+
+        Returns:
+            The install the row is judged against; also kept on the row (``pin``).
+        """
+        self._judge(candidate, library, pin, log, **options)
+        candidate.pin = pin
+        taken = candidate.entry["state"] in ("ready", "library", "installed", "done", "incomplete")
+        if not pin or taken or (candidate.source_override and not candidate.source_override.get("detected")):
+            return pin
+        for other in library.installs():
+            if other.key == pin.key or other.server == pin.server:
+                continue
+            trial = Candidate(
+                dict(candidate.files),
+                deepcopy(candidate.entry),
+                candidate.error,
+                identity=candidate.identity,
+                failure=deepcopy(candidate.failure),
+                package=candidate.package,
+            )  # the source the shown install's judgement detected is judged again there
+            trial.entry["files"] = [dict(file) for file in candidate.entry["files"]]
+            self._judge(trial, library, other, log, **options)
+            state = trial.entry["state"]
+            if state in ("ready", "library") and not trial.conversion and not trial.rebuild:
+                logger.info("Batch import: %s judged against its own server's install", source_file(candidate))
+                for item in fields(Candidate):
+                    setattr(candidate, item.name, getattr(trial, item.name))
+                candidate.pin = other
+                return other
+        return pin
 
     def _judge(
         self,

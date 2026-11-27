@@ -8,7 +8,7 @@ import logging
 import time
 from dataclasses import replace
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Sequence
 
 from bmpt.core import devmode
 from bmpt.engine import (
@@ -190,6 +190,7 @@ class SwitchingMixin:
             self.settings.save_options(not placed and self.settings.crc_needed(targets[0])),
             self.settings.spine_options(),
             anim_check=self.settings.anim_check_options(),
+            baselines=self._own_baselines(record, pin),
             log=log,
             progress=(lambda current, total, name: progress(current, total, t("webui.progress.process", name=name)))
             if progress
@@ -199,6 +200,23 @@ class SwitchingMixin:
         if failures:
             raise ServiceError("mod_apply_failed", id=record["id"], reason=_reasons(failures))
         return staged
+
+    def _own_baselines(self, record: dict[str, Any], pin: Pin) -> list[Path] | None:
+        """The official parts of a mod's own install when that is another server's than ``pin`` (``own_install``).
+
+        A rebuild for ``pin`` then leaves out the objects the mod did not change, so they stay that install's own
+        (their bytes differ between Unity releases). None when the mod is ``pin``'s, or its parts there are not known.
+        """
+        own = self.own_install(record["id"], pin)
+        if own is None or own.key == pin.key or own.server == pin.server:
+            return None
+        names = {path.name for path in self._paths(record)}
+        parts = [path for path in self._index(own).get(core_of(next(iter(names))), []) if path.name in names]
+        try:
+            return [self._official_for(path, own) for path in parts] or None
+        except ServiceError as error:
+            logger.info("No official parts of the mod's own install to compare with: %s", error.code)
+            return None
 
     def _needs_crc_fix(self, source: Path, target: Path, pin: Pin | None = None) -> bool:
         if not self.settings.crc_needed(target):
@@ -220,6 +238,7 @@ class SwitchingMixin:
         *,
         create_backup: bool = False,
         fraction: Callable[[float], None] | None = None,
+        elsewhere: Sequence[Pin] = (),
     ) -> ApplyResult:
         """Install and configure a source choice, deferring writes while mods are off.
 
@@ -240,6 +259,8 @@ class SwitchingMixin:
             create_backup: Whether game writes also create classic adjacent backups.
             fraction: Costume-build fraction callback overriding progress for the build;
                 None derives one from progress.
+            elsewhere: The other installs ``apply_all`` applies the choice on next: an untested build's confirmation
+                covers their writes too, asked once.
 
         Returns:
             Applied files and unchanged, deferred, kept-current, and incomplete status.
@@ -252,7 +273,7 @@ class SwitchingMixin:
 
         camera = memorial_lobby_camera.camera_of(self, source) if resource_type == "memorialLobby" else None
         if source != "official":
-            self._untested_apply(alt_id, source, resource_type, self._current(pin), camera)
+            self._untested_apply(alt_id, source, resource_type, self._current(pin), camera, elsewhere)
         if camera is not None:
             return memorial_lobby_camera.apply(self, alt_id, camera, log, progress, self._current(pin), create_backup)
         result = self._apply_choice(
@@ -492,15 +513,36 @@ class SwitchingMixin:
             )
 
     def _untested_apply(
-        self, alt_id: str, source: str, resource_type: ResourceType | None, pin: Pin, camera: dict[str, Any] | None
+        self,
+        alt_id: str,
+        source: str,
+        resource_type: ResourceType | None,
+        pin: Pin,
+        camera: dict[str, Any] | None,
+        elsewhere: Sequence[Pin] = (),
     ) -> None:
         """Give an apply's confirmation on an untested build (``_check_untested``).
 
         It is made before anything is built or configured, on the targets of each kind the apply writes, a camera's art
-        and prefab together. Nothing to confirm while mods are off, when an apply only configures.
+        and prefab together, on ``pin`` and each install of ``elsewhere``. Nothing to confirm while mods are off, when
+        an apply only configures.
         """
-        if self.untested_version(pin) is None or not profiles_mod.enabled(self.profiles.read()):
+        if not profiles_mod.enabled(self.profiles.read()):
             return
+        pins = [current for current in (pin, *elsewhere) if self.untested_version(current) is not None]
+        if pins:
+            self._check_untested(
+                [
+                    write
+                    for current in pins
+                    for write in self._untested_writes(alt_id, source, resource_type, current, camera)
+                ]
+            )
+
+    def _untested_writes(
+        self, alt_id: str, source: str, resource_type: ResourceType | None, pin: Pin, camera: dict[str, Any] | None
+    ) -> list[tuple[Pin, dict[str, Any], list[Path]]]:
+        """The writes of one install that ``_check_untested`` judges for an apply."""
         if camera is not None:  # one entry, the memorial lobby, for the art and the prefab it holds
             groups = [
                 (
@@ -522,13 +564,11 @@ class SwitchingMixin:
                 else ((record["resource_type"],) if record else ("portrait", "memorialLobby"))
             )
             groups = [(alt_id, current, self._game_files(alt_id, current, pin)) for current in resource_types]
-        self._check_untested(
-            [
-                (pin, self._untested_entry(pin, core_of(targets[0].name), targets, alt, current), targets)
-                for alt, current, targets in groups
-                if targets
-            ]
-        )
+        return [
+            (pin, self._untested_entry(pin, core_of(targets[0].name), targets, alt, current), targets)
+            for alt, current, targets in groups
+            if targets
+        ]
 
     def _defer(self, pin: Pin, alt_id: str, resource_types: dict[str, str], source: str | None) -> ApplyResult:
         """While mods are off: configure the source without writing, applied when mods are on."""

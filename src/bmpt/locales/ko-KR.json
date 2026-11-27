@@ -288,6 +288,11 @@
 			"cancel": "취소",
 			"inUse": "사용 중"
 		},
+		"elsewhere": {
+			"line": "{folder}: {reason}",
+			"folder": "{server} ({name})",
+			"missing": "이 학생의 파일이 없습니다"
+		},
 		"mods": {
 			"switch": "모드 사용",
 			"guide": "안내",
@@ -821,7 +826,7 @@
 				"off": "끄기"
 			},
 			"server": {
-				"label": "서버",
+				"label": "표시할 학생",
 				"global": "글로벌",
 				"japan": "일본"
 			},

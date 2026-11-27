@@ -18,6 +18,8 @@ import {
   setShowOthers,
   showOthers,
   selectionError,
+  elsewhereLines,
+  elsewhereProblems,
   intendedKey,
   isApplied,
   coreOf,
@@ -254,9 +256,12 @@ async function drawPopup(scroll = 0) {
       // File and Size; no State or CRC rows (the chips say what is applied): only a problem shows, a
       // row of its own in the warning colour (no file of this kind in the game, the configured choice's error)
       const error = c.key === mode.set ? selectionError(v, kind) : null;
+      // the other added game folders that did not take the configured choice, one line each
+      const elsewhere = c.key === mode.set ? elsewhereProblems(v, kind) : [];
       const problem = [
         !coreOf(v, kind) && T("import.reason.no_target"),
         error && T(`error.${error.code}`, error.params),
+        ...elsewhereLines(elsewhere, T),
       ]
         .filter(Boolean)
         .join("\n");
@@ -279,8 +284,13 @@ async function drawPopup(scroll = 0) {
         actions: [
           [
             T("popup.apply"),
-            () => applyCandidate(c.key, kind),
-            !coreOf(v, kind) || isApplied(v, kind, c.key) || !!c.greyed || !!c.previewOnly || !!c.pending || busy,
+            () => applyCandidate(c.key, kind, { again: isApplied(v, kind, c.key) }),
+            !coreOf(v, kind) ||
+              (isApplied(v, kind, c.key) && !elsewhere.some((item) => item.error)) ||
+              !!c.greyed ||
+              !!c.previewOnly ||
+              !!c.pending ||
+              busy,
             "apply",
             checking
               ? null

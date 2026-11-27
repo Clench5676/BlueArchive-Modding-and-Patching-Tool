@@ -15,7 +15,7 @@ one changes are in the other files ([`README.md`](README.md)).
 | `classic.queue {method, params}` / `classic.clearQueue` | queue a refused write for when the classic window closes / empty the queue |
 | `i18n.strings {lang}` | `{key: text}` for `webui.*` |
 | `students.list` | students with alts, mod counts, fresh flags, favourites, aliases, configured and preview sources; one library snapshot |
-| `student.get {key}` | a student with its alts, Mods and each alt's state, `configured` by resource type, `chibiCores`, `chibiFiles`, `version` |
+| `student.get {key}` | a student with its alts, Mods and each alt's state, `configured` by resource type, `elsewhere` (the other installs' saved choices), `chibiCores`, `chibiFiles`, `version` |
 | `settings.get` / `settings.set {key, value}` | preferences, including `studentList`, `memorialLobbyZoomOut`, `memorialLobbyPostProcessing`, `memorialLobbyIntro`, and game folders |
 | `settings.pickFolder {start?}` / `settings.clearCache` / `settings.detectGame {server}` | native folder picker / clear the asset cache / detect installs with scan consent |
 | `memorialLobby.warm` / `memorialLobby.lines {alt, talks, lang}` | build the memorial lobby prefab index in the background / the dialogue lines per language (`lines_unavailable` when no source can be read) |
@@ -36,7 +36,7 @@ one changes are in the other files ([`README.md`](README.md)).
 | `mods.updateDue` / `mods.prepareCatalogs` / `mods.refreshCostumes` / `mods.retryFailed` / `mods.confirmUntested {confirm}` | whether the start asks to check mods (`due`), prepares catalogs before the first screen (`catalog`), has rebuilds after it (`rebuild`, `outdated` either) and failed writes to retry (`retry`) / prepare the game catalogs (writer job behind the start cover; its result's `notices` list `catalog_restored` by `install`) / rebuild outdated costume builds and outputs of another builder (resumable start-up job, queued by the App after `app.ready`) / write failed entries again once per App build (resumable start-up job) / confirm an `untested_build` refusal |
 | `mods.clearBuilt` / `mods.forget {install}` | Clear Mod Cache / Remove from List (jobs) |
 | `mods.troubleshootState` / `mods.applyOfficial` / `mods.restoreConfig` | Troubleshoot Mods (pre-release builds only) |
-| `actions.apply {alt, source, resourceType}` / `actions.restore {alt, resourceType}` | switch what the current install shows (writer job, `deferred` while Mods are off) |
+| `actions.apply {alt, source, resourceType}` / `actions.restore {alt, resourceType}` | switch what every added install shows, the current one first (writer job, `deferred` while Mods are off; `elsewhere`: the other installs that did not take it) |
 | `actions.update {mod}` / `actions.extract {target}` / `actions.compare {mod}` | rebuild against the current game file / extract / per-asset differences |
 | `actions.useOfficialSkeleton {mod, geometry?}` / `actions.redrawn {mod, geometry}` / `actions.useRecordedRig {mod}` | atlas remap onto the current rig / redrawn-art check / apply a texture-only portrait with its recorded rig (see Atlas remap) |
 | `actions.addAnimations {mod}` / `actions.addAnimationsBuild {token, geometry}` / `actions.addAnimationsCheck {token, geometry}` / `actions.discardAddAnimations {token}` | carry official new animations into a mod's skeleton; refused with `add_animations_spine_licence` until the Spine licence is confirmed |

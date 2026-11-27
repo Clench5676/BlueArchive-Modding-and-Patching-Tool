@@ -101,8 +101,15 @@ def in_writable(path: str | os.PathLike[str]) -> bool:
 
 
 def allows_read(path: str | os.PathLike[str]) -> bool:
-    """Whether the tool may use a path: always outside dev mode, else only inside the dev roots."""
-    return not active() or _inside(_real(path), roots())
+    """Whether the tool may use a path: always outside dev mode, else only inside the dev roots or its own staging.
+
+    The library's staging folders hold the copies it builds an apply into (``LIBRARY_STAGING_PREFIX``); it writes
+    there in dev mode too (``allows_write``), and reads back what it wrote.
+    """
+    if not active():
+        return True
+    real = _real(path)
+    return _inside(real, roots()) or _in_library_staging(real)
 
 
 def check_read(path: str | os.PathLike[str]) -> None:
