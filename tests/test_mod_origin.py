@@ -14,7 +14,7 @@ from bmpt.library import integrity
 from bmpt.library import ModLibrary
 from bmpt.library.identity import content_cores
 from bmpt.library.integrity import inspect as inspect_bundle, metadata as bundle_metadata
-from bmpt.webui import batch_candidates, batch_import
+from bmpt.webui import batch_import
 from bmpt.library import targets as resolver
 from ba_modding_toolkit.utils import CRCUtils
 
