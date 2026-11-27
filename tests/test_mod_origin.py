@@ -733,7 +733,7 @@ def test_conversion_stages_only_inside_the_pinned_library_with_dev_guards(real_m
     assert Bundle.load(env.original).env.objects[0].read().m_Script == "mobile mod"
 
 
-def test_system_temp_conversion_output_reproduces_the_dev_read_guard_failure(real_metadata, monkeypatch):
+def test_system_temp_conversion_output_passes_the_dev_read_guard(real_metadata, monkeypatch):
     from bmpt.core import devmode
 
     env = real_metadata
@@ -761,10 +761,9 @@ def test_system_temp_conversion_output_reproduces_the_dev_read_guard_failure(rea
 
     monkeypatch.setattr(batch_import.staging, "temporary_directory", former_staging)
     (result,) = run(env, [entry], assetTypes=["TextAsset"], enableAfterImport=False)
-    refused = staged[0] / batch_candidates.staging_name(entry["id"]) / "output" / env.original.name
-    assert result["outcome"] == "failed" and result["reason"] == "dev_path_outside"
-    assert result["params"] == {"path": str(refused)}
-    assert not env.library.mods()
+    # Dev mode reads back the library's own staging copies, as it may write them.
+    assert staged and result["outcome"] == "updated", result
+    assert env.library.mods()
 
 
 @pytest.mark.parametrize("current_release", [False, True])
