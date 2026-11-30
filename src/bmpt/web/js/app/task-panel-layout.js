@@ -5,7 +5,8 @@
 // Gauge) on a plain card, the running one with the game's loading ring (UIRatioNoticePopup LoadingIcon, turned by
 // its TweenRotation) at the row's right edge; under the running job its items are small cards: the last finished
 // ones, the one at hand with its step and share, and how many are left. A queued job with nothing to show yet is
-// folded to its tag and title. Everything on the right (the ring, a step, Done) ends at one right edge, RIGHT.
+// folded to its tag and title, the card's shard pattern scaled down with it. Everything on the right (the ring, a
+// step, Done) ends at one right edge, RIGHT.
 import { T } from "../core/i18n.js";
 import { node, sprite, label } from "../ui/ngui.js";
 
@@ -244,6 +245,14 @@ function itemNodes(items, ring, x, y) {
   return [nodes, y - top];
 }
 
+/** A pattern taller than its room is scaled down to it, keeping its proportions. */
+function shrinkTo(widget, room) {
+  if (!widget || widget.h_ <= room) return;
+  const k = room / widget.h_;
+  widget.w_ = Math.round(widget.w_ * k);
+  widget.h_ = Math.round(widget.h_ * k);
+}
+
 /**
  * The panel's NGUI tree, its origin at the frame's top left.
  * @param {object[]} view panelView's answer.
@@ -287,6 +296,16 @@ export function panelTree(view, { row, frame, title, ring }, measure = estimateW
       bgNode.pos = [bgNode.pos[0], H / 2 - 2];
       const normal = find(r, "BG/Normal");
       if (normal) normal.pos = [normal.pos[0], -(H - 4) / 2];
+      // the card's shard pattern is as tall as the whole row: it keeps its inset from the top at the bottom too
+      const deco = find(r, "BG/Deco");
+      if (deco)
+        shrinkTo(
+          deco.widgets?.find((w) => "texture" in w),
+          H - 4 - 2 * Math.abs(deco.pos[1]),
+        );
+      // the rule under the title has nothing below it here
+      const rule = find(r, "Line");
+      if (rule) rule.active = false;
     }
     const tagText = T(job.running ? "tasks.running" : "tasks.queued");
     // The tag fits its text as the prefab's anchors make it: Label_Tag resizes freely (overflow 2), the Tag sprite
@@ -346,13 +365,10 @@ export function panelTree(view, { row, frame, title, ring }, measure = estimateW
   if (bottom) {
     bottom.pos = [W / 2 - PANEL.DECO_BOTTOM[0], -H / 2 + PANEL.DECO_BOTTOM[1]];
     // a frame shorter than the pattern (few jobs) takes it scaled down, never past its top
-    const widget = bottom.widgets?.find((w) => "texture" in w);
-    const room = H - PANEL.DECO_BOTTOM[1] - PANEL.DECO_TOP[1];
-    if (widget && widget.h_ > room) {
-      const k = room / widget.h_;
-      widget.w_ = Math.round(widget.w_ * k);
-      widget.h_ = Math.round(widget.h_ * k);
-    }
+    shrinkTo(
+      bottom.widgets?.find((w) => "texture" in w),
+      H - PANEL.DECO_BOTTOM[1] - PANEL.DECO_TOP[1],
+    );
   }
   const head = structuredClone(title);
   head.pos = [W / 2, -PANEL.TITLE_Y];
