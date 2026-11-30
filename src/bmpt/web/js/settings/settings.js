@@ -4,7 +4,8 @@
 // value, the popup's light-blue buttons). The Mods tab (second, after General) holds the Enable Mods switch with
 // its square "?", where the switch shows, the startup file checks, the tray icon, Settings' Check of the game
 // files, and the size and cleanup of the mod cache. Whether the classic UI asks before it opens is a General
-// row, under More Settings.
+// row, under More Settings. Once no game folder is left the game's UI cannot be drawn: an open popup then shows
+// the game folder rows in the plain built-in popup.
 import { notify } from "../ui/popup.js";
 import * as ModSwitch from "../mods/mod-switch.js";
 import * as NGUI from "../ui/ngui.js";
@@ -296,6 +297,67 @@ function frameTree() {
   return t;
 }
 
+// a folder row's Change: the folder picked in the system's dialog becomes the setting's value
+const browse = (key, start) => async () => {
+  const path = await call(() => rpc("settings.pickFolder", { start }));
+  if (path) return set(key, path);
+};
+
+// the Check Game Files question in the plain popup, answered with its two buttons: the game's own popup needs the
+// game's UI files
+function askScanPlain() {
+  return new Promise((resolve) => {
+    Popup.plainMessage(
+      $("settings"),
+      {
+        title: T("mods.scan.title"),
+        lines: [
+          T("mods.scan.will.label"),
+          T("mods.scan.will.steam"),
+          T("mods.scan.will.items"),
+          T("mods.scan.willNot.label"),
+          T("mods.scan.willNot.items"),
+          T("mods.scan.note"),
+        ],
+        buttons: [
+          { label: T("mods.scan.no"), value: false },
+          { label: T("mods.scan.yes"), value: true },
+        ],
+        width: "L",
+        scroll: true,
+      },
+      async (granted) => {
+        if (granted !== null) await call(() => rpc("mods.consent", { granted }));
+        await render();
+        resolve(granted === true);
+      },
+    );
+  });
+}
+
+// a server's game folder, as both the game's row and the plain popup show it
+function gameDirRow(region) {
+  const dir = prefs.gameDirs[region];
+  const ask = () => (prefs.gameFound === false ? askScanPlain() : ModSwitch.askScan());
+  return {
+    title: T(`settings.gameDirLabel.${region}`),
+    value: dir,
+    buttons: [
+      [
+        T("settings.detect"),
+        async () => {
+          const found = await call(() => Consent.detectGame(region, ask));
+          if (found?.length) return set(`gameDir.${region}`, found[0]);
+          if (found) notify(T("app.noGame.title"), { kind: "error", error: { code: "game_not_found" } });
+        },
+      ],
+      [T("settings.change"), browse(`gameDir.${region}`, dir), prefs.native],
+      // only the setting goes back to not set; the folder on disk stays as it is
+      [T("settings.clearPath"), () => set(`gameDir.${region}`, ""), !!dir],
+    ],
+  };
+}
+
 function rows({ builtSize = null, sizeError = null } = {}) {
   const p = prefs,
     out = [];
@@ -303,10 +365,6 @@ function rows({ builtSize = null, sizeError = null } = {}) {
     out.push(r);
   };
   const reveal = (path) => () => call(() => rpc("os.reveal", { path }));
-  const browse = (key, start) => async () => {
-    const path = await call(() => rpc("settings.pickFolder", { start }));
-    if (path) return set(key, path);
-  };
   const open = T(platform === "mac" ? "open.mac" : "open.win");
   if (tab === "general") {
     // each language named in itself, in its own fonts
@@ -580,20 +638,8 @@ function rows({ builtSize = null, sizeError = null } = {}) {
         ),
       );
     for (const region of ["global", "japan"]) {
-      const dir = p.gameDirs[region];
-      add(
-        valueRow(`Game_${region}`, 0, T(`settings.gameDirLabel.${region}`), dir, [
-          [
-            T("settings.detect"),
-            async () => {
-              const found = await call(() => Consent.detectGame(region, () => ModSwitch.askScan()));
-              if (found?.length) return set(`gameDir.${region}`, found[0]);
-              if (found) notify(T("app.noGame.title"), { kind: "error", error: { code: "game_not_found" } });
-            },
-          ],
-          [T("settings.change"), browse(`gameDir.${region}`, dir), p.native],
-        ]),
-      );
+      const { title, value, buttons } = gameDirRow(region);
+      add(valueRow(`Game_${region}`, 0, title, value, buttons));
     }
     add(
       valueRow("Library", 0, T("settings.library"), p.libraryDir, [
@@ -790,8 +836,45 @@ async function readyLayout() {
   layout = { popup, slider: find(popup, "Center/Popup/List/Sound_Setting/Sound_Scroll View/Grid_2/Master/Type_3") };
 }
 
+// the open popup without the game's frame: each game folder, its value and the row's buttons, in the plain
+// built-in style
+function renderPlain() {
+  const host = $("settings");
+  if (host.hidden) return;
+  const element = (tag, className, text = "") => {
+    const el = document.createElement(tag);
+    el.className = className;
+    el.textContent = text;
+    return el;
+  };
+  const button = (caption, fn, enabled = true, className = "message-button") => {
+    const b = element("button", className, caption);
+    b.disabled = !enabled;
+    b.addEventListener("click", fn);
+    return b;
+  };
+  const back = element("div", "plain-popup-back");
+  back.addEventListener("click", close);
+  const box = element("div", "plain-popup settings-plain");
+  const closer = button("\u00d7", close, true, "message-button settings-plain-close");
+  closer.setAttribute("aria-label", T("display.close"));
+  box.appendChild(element("h2", "", T("settings.title")));
+  box.appendChild(closer);
+  for (const region of ["global", "japan"]) {
+    const { title, value, buttons } = gameDirRow(region);
+    const actions = element("div", "message-actions");
+    for (const [caption, fn, enabled] of buttons) actions.appendChild(button(caption, fn, enabled));
+    box.appendChild(element("h3", "", title));
+    box.appendChild(element("p", "", value || T("settings.notSet")));
+    box.appendChild(actions);
+  }
+  host.replaceChildren(back, box);
+  Popup.opened(host, close);
+}
+
 async function render({ builtSize = null, sizeError = null } = {}) {
   const my = ++token;
+  if (prefs?.gameFound === false) return renderPlain();
   await readyLayout();
   if (my !== token || !layout) return;
   const host = $("settings");

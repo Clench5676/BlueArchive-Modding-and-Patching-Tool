@@ -836,6 +836,7 @@
 			"library": "모드 라이브러리",
 			"output": "클래식 도구 출력 폴더",
 			"detect": "자동 감지",
+			"clearPath": "경로 지우기",
 			"notSet": "미설정",
 			"saved": "저장됨",
 			"button": "설정",

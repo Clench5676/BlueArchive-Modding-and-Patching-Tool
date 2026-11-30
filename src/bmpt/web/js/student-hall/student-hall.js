@@ -77,6 +77,25 @@ const ACTION_OPTICS = {
   Fullscreen: { center: "bounds", alphaCutoff: 32 },
 };
 // UILobby Able_Count/Bg keeps its own 156 x 104-unit body; ACTION_ICONS keeps the authored sprite sizes above.
+// The toolbar's icon buttons (Layout, Background, Mode, Fullscreen; Add and Adjust) are drawn at this opacity.
+export const ICON_OPACITY = 0.75;
+/** Whether a toolbar action is an icon button (the text buttons are Cancel and Save). */
+export const isIconAction = (name) => name === "Mode" || name === "Fullscreen" || Object.hasOwn(ACTION_ICONS, name);
+/** Move a button's drawn elements into one layer at ICON_OPACITY, so the button fades as a whole. */
+function fadeButton(host, view, name) {
+  const prefix = `StudentHall/${name}`,
+    layer = document.createElement("div");
+  Object.assign(layer.style, {
+    position: "absolute",
+    inset: "0",
+    opacity: String(ICON_OPACITY),
+    pointerEvents: "none",
+  });
+  layer.dataset.fade = name;
+  for (const [path, entry] of view.nodes)
+    if (path === prefix || path.startsWith(`${prefix}/`)) layer.append(...entry.els);
+  host.append(layer);
+}
 const TOOLBAR = Object.freeze({
   right: 1875,
   gap: SPACE.m * S,
@@ -269,7 +288,7 @@ function homeControl(name, caption, x, width, enabled = true, y = 145, fit = nul
     ),
   );
   const iconAction = Object.hasOwn(ACTION_ICONS, name),
-    iconOnly = name === "Mode" || name === "Fullscreen" || iconAction;
+    iconOnly = isIconAction(name);
   tree.name = name;
   tree.pos = [(x + width / 2 - 960) / S, (540 - y) / S];
   tree.children = tree.children.filter((node) =>
@@ -367,7 +386,7 @@ async function renderChrome({ publish = true } = {}) {
   );
   await Promise.all(
     actions
-      .filter(([name]) => name === "Mode" || name === "Fullscreen" || Object.hasOwn(ACTION_ICONS, name))
+      .filter(([name]) => isIconAction(name))
       .map(([name, , , , , enabled]) =>
         alignIcon(view, `StudentHall/${name}/Icon`, `StudentHall/${name}/Bg`, {
           height: 48 * S,
@@ -377,6 +396,8 @@ async function renderChrome({ publish = true } = {}) {
         }),
       ),
   );
+  // the icon buttons stand over the scene at ICON_OPACITY, each faded as one so its icon does not show its body
+  for (const [name] of actions.filter(([name]) => isIconAction(name))) fadeButton(actionHost, view, name);
   const run = (action) => () => {
     if (gen === page && version === toolbar && root && pendingWrites === 0) Promise.resolve(action()).catch(fail);
   };

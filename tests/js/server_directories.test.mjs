@@ -11,8 +11,25 @@ class El {
   style = {};
   children = [];
   lang = "";
+  className = "";
+  textContent = "";
+  disabled = false;
+  attrs = {};
+  listeners = {};
   appendChild(el) {
     this.children.push(el);
+  }
+  replaceChildren(...kids) {
+    this.children = kids;
+  }
+  setAttribute(name, value) {
+    this.attrs[name] = value;
+  }
+  addEventListener(type, fn) {
+    this.listeners[type] = fn;
+  }
+  click() {
+    return this.listeners.click?.();
   }
   remove() {}
   getContext() {
@@ -25,7 +42,7 @@ class El {
     };
   }
 }
-globalThis.document = { documentElement: new El(), createElement: () => new El() };
+globalThis.document = { documentElement: new El(), createElement: (tag) => Object.assign(new El(), { tag }) };
 const NGUI = await import(new URL("ui/ngui.js", web));
 const { wrapPath, S } = await import(new URL("core/util.js", web));
 const Rows = await import(new URL("settings/settings-rows.js", web));
@@ -35,7 +52,10 @@ const { BACKDROP, XS_BUTTON, TYPE } = await import(new URL("ui/ui-tokens.js", we
 const { option, filter } = controls();
 const Buttons = { smallButton: (...args) => ButtonsModule.optionButton(option, filter, ...args) };
 
-function harness(locale, { native = true, sourceValue = "windows_global", error = null, pathLength = 1 } = {}) {
+function harness(
+  locale,
+  { native = true, sourceValue = "windows_global", error = null, pathLength = 1, gameDirs = null, server = null } = {},
+) {
   const strings = JSON.parse(
     readFileSync(new URL(`../../src/bmpt/locales/${locale}.json`, import.meta.url), "utf8"),
   ).webui;
@@ -46,7 +66,7 @@ function harness(locale, { native = true, sourceValue = "windows_global", error 
       .replace(/\{(\w+)\}/g, (_, k) => values[k]);
   const prefs = {
     fileSource: sourceValue,
-    gameDirs: { global: "/test/global/".repeat(pathLength), japan: "/test/japan/".repeat(pathLength) },
+    gameDirs: gameDirs || { global: "/test/global/".repeat(pathLength), japan: "/test/japan/".repeat(pathLength) },
     native,
     libraryDir: "/test/library",
     outputDir: "/test/output",
@@ -54,14 +74,16 @@ function harness(locale, { native = true, sourceValue = "windows_global", error 
   const requests = [],
     messages = [],
     failures = [],
-    changed = [];
+    changed = [],
+    stacked = [],
+    asked = [];
+  const host = new El();
   const deps = {
     NGUI,
     T,
     wrapPath,
     S,
     ...Rows,
-    Buttons,
     BACKDROP,
     XS_BUTTON,
     TYPE,
@@ -69,15 +91,34 @@ function harness(locale, { native = true, sourceValue = "windows_global", error 
     errorText: (err) => errorText(err, T),
     notify: (...args) => failures.push(args),
     // Popup.notice is message() with the notice caption and Confirm only (popup.js, tested in refusal_notice.test.mjs)
-    Popup: { notice: async (text) => messages.push({ title: T("quit.title"), lines: [text], ok: T("picker.ok") }) },
+    Popup: {
+      notice: async (text) => messages.push({ title: T("quit.title"), lines: [text], ok: T("picker.ok") }),
+      plainMessage: (layer, options, finish) => asked.push({ layer, options, finish }),
+      opened: (layer) => stacked.push(layer),
+      closed: () => {},
+    },
+    $: () => host,
+    // without a game folder the game's UI files are not served
+    Buttons: {
+      ...Buttons,
+      ready: async () => {
+        throw new Error("layout UIPopup_Option_PC: HTTP 404");
+      },
+    },
     // consent.js detectGame with the consent given (its consent path is tested in popup.test.mjs)
-    Consent: { detectGame: (server) => deps.rpc("settings.detectGame", { server }) },
+    Consent: {
+      detectGame: async (region, ask) => {
+        if (server?.askFirst && !(await ask())) return null;
+        return deps.rpc("settings.detectGame", { server: region });
+      },
+    },
     ModSwitch: { askScan: async () => true },
     rpc: async (method, args) => {
       requests.push([method, args]);
       if (error && method === "settings.set") throw error;
       if (method === "settings.detectGame") return [`/detected/${args.server}`];
       if (method === "settings.pickFolder") return `/chosen${args.start}`;
+      if (method === "settings.set" && server?.saved) return server.saved;
       return prefs;
     },
   };
@@ -85,10 +126,11 @@ function harness(locale, { native = true, sourceValue = "windows_global", error 
     "deps",
     "initial",
     `const {${Object.keys(deps)}} = deps; ${strip(source)};
-    prefs=initial;tab='folders';onChange=async(...args)=>deps.changed.push(args);render=async()=>{};
+    prefs=initial;tab='folders';onChange=async(...args)=>deps.changed.push(args);
+    if(!deps.redraw)render=async()=>{};
     return {rows, set, current};`,
-  )({ ...deps, changed }, prefs);
-  return { ...api, prefs, requests, messages, failures, changed, T };
+  )({ ...deps, changed, redraw: !!server }, prefs);
+  return { ...api, prefs, requests, messages, failures, changed, T, host, stacked, asked };
 }
 
 for (const locale of locales) {
@@ -211,7 +253,105 @@ for (const locale of locales) {
   });
 }
 
-test("browser mode offers detection for both directories and omits native picker hit targets", () => {
+test("browser mode offers detection and Clear Path for both directories and omits native picker hit targets", () => {
   const h = harness("en-US", { native: false });
-  for (const row of h.rows().rows.filter((r) => r.tree.name.startsWith("Game_"))) assert.equal(row.hits.length, 1);
+  for (const row of h.rows().rows.filter((r) => r.tree.name.startsWith("Game_")))
+    assert.deepEqual(
+      row.hits.map((hit) => hit.name),
+      [h.T("settings.detect"), h.T("settings.clearPath")],
+    );
+});
+
+for (const locale of locales) {
+  test(`${locale}: Clear Path is offered only for a set folder and saves an empty value for its own server`, async () => {
+    for (const region of ["global", "japan"]) {
+      const other = region === "global" ? "japan" : "global";
+      const h = harness(locale, { gameDirs: { [region]: `/test/${region}`, [other]: "" } });
+      const row = (name) => h.rows().rows.find((r) => r.tree.name === `Game_${name}`);
+      const clear = (name) => row(name).hits.find((hit) => hit.name === h.T("settings.clearPath"));
+      assert.equal(clear(other), undefined, "nothing to clear");
+      await clear(region).fn();
+      assert.deepEqual(h.requests, [["settings.set", { key: `gameDir.${region}`, value: "" }]]);
+    }
+  });
+}
+
+// the plain popup's parts: its title, and each folder's title, value and buttons
+function plainParts(host) {
+  const [back, box] = host.children;
+  const of = (tag) => box.children.filter((el) => el.tag === tag);
+  return {
+    back,
+    box,
+    texts: box.children.filter((el) => el.textContent && el.tag !== "button").map((el) => el.textContent),
+    rows: of("div").map((actions) => actions.children),
+    close: of("button")[0],
+  };
+}
+
+for (const locale of locales) {
+  test(`${locale}: clearing the only game folder redraws the open popup plain, with Not set and no Clear Path`, async () => {
+    for (const native of [true, false]) {
+      const cleared = { gameDirs: { global: "", japan: "" }, gameFound: false, native };
+      const h = harness(locale, {
+        native,
+        gameDirs: { global: "/test/global", japan: "" },
+        server: { saved: cleared },
+      });
+      await h.set("gameDir.global", "");
+      const { box, texts, rows, close } = plainParts(h.host);
+      assert.equal(box.className, "plain-popup settings-plain");
+      assert.deepEqual(texts, [
+        h.T("settings.title"),
+        h.T("settings.gameDirLabel.global"),
+        h.T("settings.notSet"),
+        h.T("settings.gameDirLabel.japan"),
+        h.T("settings.notSet"),
+      ]);
+      for (const buttons of rows)
+        assert.deepEqual(
+          buttons.map((b) => [b.textContent, b.disabled]),
+          [
+            [h.T("settings.detect"), false],
+            [h.T("settings.change"), !native],
+            [h.T("settings.clearPath"), true],
+          ],
+        );
+      assert.equal(close.attrs["aria-label"], h.T("display.close"));
+      assert.deepEqual(h.stacked, [h.host], "the popup keeps its place on the stack");
+      assert.deepEqual(h.failures, []);
+      await rows[1][0].click();
+      assert.deepEqual(h.requests.at(-2), ["settings.detectGame", { server: "japan" }]);
+      assert.deepEqual(h.requests.at(-1), ["settings.set", { key: "gameDir.japan", value: "/detected/japan" }]);
+      close.click();
+      assert.equal(h.host.hidden, true);
+    }
+  });
+}
+
+test("without a game folder Detect asks to check game files in the plain popup", async () => {
+  const cleared = { gameDirs: { global: "", japan: "" }, gameFound: false, native: false };
+  for (const answer of [true, false, null]) {
+    const h = harness("en-US", { server: { saved: cleared, askFirst: true } });
+    await h.set("gameDir.global", "");
+    h.requests.length = 0;
+    const detecting = plainParts(h.host).rows[0][0].click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const [{ layer, options, finish }] = h.asked;
+    assert.equal(layer, h.host);
+    assert.equal(options.title, h.T("mods.scan.title"));
+    assert.deepEqual(
+      options.buttons.map((b) => [b.label, b.value]),
+      [
+        [h.T("mods.scan.no"), false],
+        [h.T("mods.scan.yes"), true],
+      ],
+    );
+    await finish(answer);
+    await detecting;
+    assert.deepEqual(
+      h.requests.map(([method]) => method),
+      [...(answer === null ? [] : ["mods.consent"]), ...(answer ? ["settings.detectGame", "settings.set"] : [])],
+    );
+  }
 });

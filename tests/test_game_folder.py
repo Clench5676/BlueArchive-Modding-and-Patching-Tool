@@ -192,3 +192,28 @@ def test_the_verdict_is_kept_while_the_folders_are_unchanged(env, monkeypatch):
     monkeypatch.setattr(searching, "is_game_install", lambda base: calls.append(base) or real(base))
     assert all(env.services.game_found() for _ in range(5))
     assert len(calls) == 1
+
+
+def test_clear_path_unsets_the_folder_and_leaves_it_on_disk(env):
+    """Clear Path sets a server's folder back to not set; the install stays as it was and the shown server follows
+    the folder that is left."""
+    glob = install(env.tmp / "global")
+    japan = install(env.tmp / "japan")
+    assert "result" in rpc(env.app, "settings.set", key="gameDir.global", value=str(glob))
+    assert "result" in rpc(env.app, "settings.set", key="gameDir.japan", value=str(japan))
+    assert env.settings.get("file_source") == "windows_global"
+    before = sorted(p.relative_to(env.tmp) for p in env.tmp.rglob("*") if "data" not in p.parts)
+    result = rpc(env.app, "settings.set", key="gameDir.global", value="")["result"]
+    assert result["gameDirs"]["global"] in ("", None)
+    assert result["gameDirs"]["japan"] == str(japan)
+    assert env.settings.get("game_resource_dir") == ""
+    assert env.settings.get("file_source") == "windows_japan"
+    assert sorted(p.relative_to(env.tmp) for p in env.tmp.rglob("*") if "data" not in p.parts) == before
+    # the last folder too: nothing set, no game
+    assert "result" in rpc(env.app, "settings.set", key="gameDir.japan", value="")
+    assert env.settings.get("game_resource_dir_japan") == ""
+    assert rpc(env.app, "app.info")["result"]["gameFound"] is False
+    assert (glob / RESOURCE / ATLAS).is_file() and (japan / RESOURCE / ATLAS).is_file()
+    # saved: a new Settings reads both as not set, without detecting again
+    reread = Settings(env.settings.path)
+    assert reread.get("game_resource_dir") == "" and reread.get("game_resource_dir_japan") == ""

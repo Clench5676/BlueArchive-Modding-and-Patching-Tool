@@ -7350,6 +7350,25 @@ for (const lang of LOCALE_LIST)
     }
   });
 
+test("the plain popup draws with a page's element children, which have no array methods", async () => {
+  const { T } = await import("../../src/bmpt/web/js/core/i18n.js");
+  const create = document.createElement;
+  document.createElement = (tag) => {
+    const el = create(tag);
+    el.children.at = undefined;
+    return el;
+  };
+  try {
+    const layer = new El(),
+      { box } = Popup.plainMessage(layer, { title: "Title", lines: ["Line"], ok: "OK" }, () => {});
+    const closer = [...box.children].find((el) => el.dataset.action === "close");
+    assert.equal(closer.getAttribute("aria-label"), T("display.close"));
+    assert.deepEqual(layer.childNodes.at(-1), box);
+  } finally {
+    document.createElement = create;
+  }
+});
+
 for (const lang of LOCALE_LIST)
   test(`both consent stacks fit and centre between title and footer in ${lang}`, async () => {
     const Consent = await import("../../src/bmpt/web/js/app/consent.js"),

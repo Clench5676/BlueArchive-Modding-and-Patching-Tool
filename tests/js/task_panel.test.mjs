@@ -66,11 +66,20 @@ const ROW = n(
       [n("Label_Num", [176, -1], [W({ text: "300/300", fontSize: 42, w_: 561, h_: 40, pivot: 3 })])],
     ),
     n("CompleteExtensionTimeInfo", [77, 13]),
+    n("Line", [27, 50], [W({ sprite: "Common_Square_Bg", w_: 1596, h_: 4, pivot: 3, depth: 3 })]),
     n(
       "BG",
       [1665, 147],
       [W({ sprite: "Campaign_List_Normal", w_: 1664, h_: 302, pivot: 2, depth: 1 })],
       [
+        {
+          ...n(
+            "Deco",
+            [-1661.6, -0.5],
+            [W({ texture: "Common_MailBox_NormalBg", w_: 836, h_: 292, pivot: 0, depth: 2 })],
+          ),
+          scale: [1.001, 1.001],
+        },
         n(
           "Normal",
           [-1604, -52],
@@ -318,6 +327,47 @@ for (const locale of LOCALES)
       const title = text(find(tree.children[2], "BG/Normal/Label_System"));
       assert.ok(estimateWidth(title.text, title.fontSize) <= title.w_, `${title.text} fits`);
     }
+  });
+
+// every drawn widget of the active nodes under a node, as [path, box] in the panel's units
+const drawn = (node, [x, y] = [0, 0], [sx, sy] = [1, 1], path = "") => {
+  if (node.active === false) return [];
+  const own = [sx * node.scale?.[0] || sx, sy * node.scale?.[1] || sy],
+    at = [x + node.pos[0] * sx, y + node.pos[1] * sy],
+    name = path ? `${path}/${node.name}` : node.name;
+  const boxes = (node.widgets || [])
+    .filter((w) => "sprite" in w || "texture" in w || "text" in w || w.loadingRing)
+    .map((w) => [name, box({ pos: [0, 0] }, { ...w, w_: w.w_ * own[0], h_: w.h_ * own[1] }, at)]);
+  return [...boxes, ...(node.children || []).flatMap((child) => drawn(child, at, own, name))];
+};
+const inside = ([left, top, right, bottom], [l, t, r, b]) =>
+  left >= l - 1e-6 && top <= t + 1e-6 && right <= r + 1e-6 && bottom >= b - 1e-6;
+
+for (const locale of LOCALES)
+  test(`every card draws inside its own plate and the frame, folded rows included, in ${locale}`, () => {
+    use(locale);
+    const queued = (id, kind) => ({ id, kind, state: "queued", writes: "library", progress: null, done: [] });
+    const lists = {
+      "a running job over a queued one": JOBS,
+      "a queued job alone": [queued("a", "library.prune")],
+      "queued jobs only": [queued("a", "library.prune"), queued("b", "mods.retryFailed")],
+      "a queued job that starts running": [{ ...queued("a", "library.prune"), state: "running" }],
+      "a queued job with a count": [{ ...queued("a", "mods.toggle"), progress: { current: 0, total: 4 } }],
+    };
+    for (const [what, jobs] of Object.entries(lists)) {
+      const { tree, width, height } = panelTree(panelView(jobs), PREFABS);
+      const [, , ...cards] = tree.children;
+      for (const card of cards)
+        for (const [path, at] of drawn(card))
+          assert.ok(inside(at, [0, 0, width, -height]), `${what}: ${path} inside the frame`);
+      for (const row of cards.filter((c) => c.name === "NUIMissionContent")) {
+        const [[, plate]] = drawn({ ...find(row, "BG"), children: [] }, row.pos);
+        for (const [path, at] of drawn(row)) assert.ok(inside(at, plate), `${what}: ${path} inside its card`);
+      }
+    }
+    // nothing under a folded row's title, so no rule below it
+    const { tree } = panelTree(panelView([queued("a", "library.prune")]), PREFABS);
+    assert.equal(find(tree.children[2], "Line").active, false);
   });
 
 test("with no jobs the panel says so, its bottom pattern scaled to the short frame", () => {
