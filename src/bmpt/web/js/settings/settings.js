@@ -592,6 +592,8 @@ function rows({ builtSize = null, sizeError = null } = {}) {
             },
           ],
           [T("settings.change"), browse(`gameDir.${region}`, dir), p.native],
+          // only the setting goes back to not set; the folder on disk stays as it is
+          [T("settings.clearPath"), () => set(`gameDir.${region}`, ""), !!dir],
         ]),
       );
     }

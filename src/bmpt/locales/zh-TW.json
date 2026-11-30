@@ -836,6 +836,7 @@
 			"library": "Mod 倉庫",
 			"output": "經典工具輸出目錄",
 			"detect": "自動偵測",
+			"clearPath": "清除路徑",
 			"notSet": "未設定",
 			"saved": "已儲存",
 			"button": "設定",

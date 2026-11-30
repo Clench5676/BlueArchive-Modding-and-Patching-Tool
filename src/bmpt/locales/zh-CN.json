@@ -836,6 +836,7 @@
 			"library": "Mod 仓库",
 			"output": "经典工具输出目录",
 			"detect": "自动检测",
+			"clearPath": "清除路径",
 			"notSet": "未设置",
 			"saved": "已保存",
 			"button": "设置",

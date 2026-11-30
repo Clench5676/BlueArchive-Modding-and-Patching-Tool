@@ -436,6 +436,19 @@ def build_api(s: Services) -> RpcRegistry:
                 st.set("file_source", value)
                 st.save()
                 s.reload_game()
+        elif key in ("gameDir.global", "gameDir.japan") and value in ("", None):
+            # Clear Path: only the setting goes back to not set; nothing on disk is touched
+            region = "global" if key.endswith("global") else "japan"
+            other = "japan" if region == "global" else "global"
+            with s._lock:
+                if s.jobs.busy():
+                    raise ServiceError("busy")
+                st.set("game_resource_dir" if region == "global" else "game_resource_dir_japan", "")
+                # the students shown follow the folder that is left
+                if st.get("file_source") == f"windows_{region}" and st.game_dir(other) is not None:
+                    st.set("file_source", f"windows_{other}")
+                st.save()
+                s.reload_game()
         elif key in ("gameDir.global", "gameDir.japan"):
             path = Path(str(value)).expanduser()
             devmode.check_read(path)

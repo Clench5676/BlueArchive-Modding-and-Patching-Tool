@@ -836,6 +836,7 @@
 			"library": "MODライブラリ",
 			"output": "クラシックツールの出力フォルダー",
 			"detect": "自動検出",
+			"clearPath": "パスをクリア",
 			"notSet": "未設定",
 			"saved": "保存しました",
 			"button": "設定",
