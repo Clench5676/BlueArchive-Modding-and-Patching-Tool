@@ -865,6 +865,29 @@ textarea {
 .plain-message-lines p {
   overflow: clip;
 }
+/* Settings once no game folder is left: the game folder rows in the plain popup */
+.settings-plain {
+  width: 1200px;
+}
+.settings-plain h3 {
+  margin-top: 12px;
+  font: var(--w) 36px / 1.3 var(--font);
+}
+.settings-plain .message-button {
+  min-width: 240px;
+}
+.settings-plain .message-button:disabled {
+  background: #d5dde5;
+  color: #6f7f8f;
+  cursor: var(--cursor);
+}
+.settings-plain .settings-plain-close {
+  position: absolute;
+  top: 20px;
+  right: 24px;
+  min-width: 0;
+  padding: 12px 24px;
+}
 .spine-license-plain h2 {
   font:
     600 48px / 1.2 system-ui,

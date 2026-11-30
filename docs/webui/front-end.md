@@ -49,6 +49,8 @@ hand-off prompt ("Not migrated yet, opens in the classic UI", with Don't Ask Aga
 it). The hand-off is `app.openClassic {tab}` with the corner indicator until the window is up; refusals show as a
 notice, one hand-off at a time. Without a game folder the no-game screen shows the navigation too, with plain hints
 and Detect / Choose buttons; Settings cannot open without a game folder and says so instead of failing silently.
+A Settings popup already open when the last game folder goes (Clear Path) is drawn again in the plain built-in
+style: the two game folder rows with their buttons.
 
 ## Student Hall
 
