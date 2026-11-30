@@ -71,6 +71,14 @@ globalThis.studentHallControlsHarness = {
         nodes.set(`${tree.name}/Icon`, entry);
         drawnIcons.set(tree.name, entry);
       }
+      // the toolbar's drawn elements, one per button and per part of it
+      if (tree.name === "StudentHall")
+        for (const button of tree.children) {
+          const path = `StudentHall/${button.name}`;
+          nodes.set(path, { node: button, els: [] });
+          for (const part of button.children)
+            nodes.set(`${path}/${part.name}`, { node: part, els: [{ style: {}, path: `${path}/${part.name}` }] });
+        }
       return { nodes };
     },
   },
@@ -101,9 +109,10 @@ globalThis.studentHallControlsHarness = {
   document: {
     createElement: () => ({
       style: {},
+      dataset: {},
       children: [],
-      append(child) {
-        this.children.push(child);
+      append(...children) {
+        this.children.push(...children);
       },
     }),
     querySelectorAll: () => [],
@@ -243,6 +252,33 @@ test("rendered layer arrows rotate in screen coordinates while retaining centere
     wired.filter((button) => button.action !== "student-hall-portrait-change").every((button) => !button.disabled),
   );
   assert.equal(wired.find((button) => button.action === "student-hall-portrait-change").disabled, true);
+});
+
+test("the icon buttons are drawn each in one layer at 75% opacity, Cancel and Save at full opacity", async () => {
+  for (const [mode, kind, icons, texts] of [
+    ["portraits", null, ["Layout", "Background", "Mode", "Fullscreen"], []],
+    ["portraits", "layout", ["Add", "Background", "Mode", "Fullscreen"], ["Cancel", "Save"]],
+  ]) {
+    StudentHall.fixture(mode, kind);
+    const actions = (await StudentHall.renderChrome({ publish: false })).children[0],
+      layers = actions.children.filter((el) => el.dataset.fade);
+    assert.deepEqual(
+      layers.map((layer) => [layer.dataset.fade, layer.style.opacity]),
+      icons.map((name) => [name, "0.75"]),
+    );
+    for (const layer of layers) {
+      const paths = layer.children.map((el) => el.path);
+      assert.ok(paths.length > 1, "the body and the icon fade together");
+      assert.ok(paths.every((path) => path.startsWith(`StudentHall/${layer.dataset.fade}/`)));
+    }
+    for (const name of texts) {
+      assert.ok(rendered.children.some((button) => button.name === name));
+      assert.ok(
+        layers.every((layer) => layer.children.every((el) => !el.path.startsWith(`StudentHall/${name}/`))),
+        `${name} stays outside the faded layers`,
+      );
+    }
+  }
 });
 
 test("top-right icons keep the75percent baseline with the thumbnail-only8percent optical adjustment", async () => {

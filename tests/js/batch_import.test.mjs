@@ -215,7 +215,12 @@ const inLocales = (name, fn) => {
     });
 };
 const { createImportState, sourceFolder } = await import("../../src/bmpt/web/js/mods/import-state.js");
-const { setStrings } = await import("../../src/bmpt/web/js/core/i18n.js");
+const { setStrings, T } = await import("../../src/bmpt/web/js/core/i18n.js");
+// a conversion route as the page words it, from the current locale's own server and platform names
+const conversion = (server, platform) => {
+  const side = (from, on) => `${T(`settings.server.${from}`)} ${T(`import.source.${on}`)}`;
+  return T("import.source.route", { source: side(server, platform), target: side("global", "windows") });
+};
 const flatten = (data, prefix = "", result = {}) => {
   for (const [key, value] of Object.entries(data)) {
     if (typeof value === "object") flatten(value, `${prefix}${key}.`, result);
@@ -2709,7 +2714,7 @@ test("unknown source opens game radio choices and reanalyzes only its entry", as
   assert.equal(h.analyses.length, 1);
   assert.ok(h.page.importState.state.checked.has("a"));
   assert.ok(h.page.importState.state.checked.has("b"));
-  assert.match(h.host.textContent, /Japan iOS → Global PC/);
+  assert.ok(h.host.textContent.includes(conversion("japan", "ios")), h.host.textContent);
   assert.equal(h.dialog.hidden, true);
 });
 
@@ -2981,7 +2986,7 @@ test("conversion is eligible, counted separately, and routes sit below aligned m
   const tree = drawn(h, h.row("a")).tree,
     meta = find(tree, "Label_Locale_Received"),
     platform = find(tree, "Platform");
-  assert.equal(platform.widgets[0].text, "Japan Android → Global PC");
+  assert.equal(platform.widgets[0].text, conversion("japan", "android"));
   assert.equal(platform.pos[0], meta.pos[0]);
   assert.ok(platform.pos[1] < meta.pos[1]);
   const graphics = h.row("a").art.children;
@@ -3048,8 +3053,8 @@ for (const merged of [false, true])
     check(h.row("a"));
     if (!merged) check(h.row("a-memorial-lobby"));
     check(h.row("d"));
-    check(h.row("b"), "Global Android → Global PC");
-    check(h.row("c"), "Japan PC → Global PC");
+    check(h.row("b"), conversion("global", "android"));
+    check(h.row("c"), conversion("japan", "windows"));
     await h.action("start").click();
     await flush();
     h.runs[0].resolve({
@@ -3064,7 +3069,7 @@ for (const merged of [false, true])
     await h.page.results();
     await h.page.settled();
     for (const row of walk(h.dialog).filter((element) => element.dataset.result)) {
-      check(row, { b: "Global Android → Global PC", c: "Japan PC → Global PC" }[row.dataset.result]);
+      check(row, { b: conversion("global", "android"), c: conversion("japan", "windows") }[row.dataset.result]);
       assert.match(row.textContent, /Applied/);
     }
   });

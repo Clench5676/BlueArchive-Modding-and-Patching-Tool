@@ -35,7 +35,10 @@ const { BACKDROP, XS_BUTTON, TYPE } = await import(new URL("ui/ui-tokens.js", we
 const { option, filter } = controls();
 const Buttons = { smallButton: (...args) => ButtonsModule.optionButton(option, filter, ...args) };
 
-function harness(locale, { native = true, sourceValue = "windows_global", error = null, pathLength = 1 } = {}) {
+function harness(
+  locale,
+  { native = true, sourceValue = "windows_global", error = null, pathLength = 1, gameDirs = null } = {},
+) {
   const strings = JSON.parse(
     readFileSync(new URL(`../../src/bmpt/locales/${locale}.json`, import.meta.url), "utf8"),
   ).webui;
@@ -46,7 +49,7 @@ function harness(locale, { native = true, sourceValue = "windows_global", error 
       .replace(/\{(\w+)\}/g, (_, k) => values[k]);
   const prefs = {
     fileSource: sourceValue,
-    gameDirs: { global: "/test/global/".repeat(pathLength), japan: "/test/japan/".repeat(pathLength) },
+    gameDirs: gameDirs || { global: "/test/global/".repeat(pathLength), japan: "/test/japan/".repeat(pathLength) },
     native,
     libraryDir: "/test/library",
     outputDir: "/test/output",
@@ -211,7 +214,25 @@ for (const locale of locales) {
   });
 }
 
-test("browser mode offers detection for both directories and omits native picker hit targets", () => {
+test("browser mode offers detection and Clear Path for both directories and omits native picker hit targets", () => {
   const h = harness("en-US", { native: false });
-  for (const row of h.rows().rows.filter((r) => r.tree.name.startsWith("Game_"))) assert.equal(row.hits.length, 1);
+  for (const row of h.rows().rows.filter((r) => r.tree.name.startsWith("Game_")))
+    assert.deepEqual(
+      row.hits.map((hit) => hit.name),
+      [h.T("settings.detect"), h.T("settings.clearPath")],
+    );
 });
+
+for (const locale of locales) {
+  test(`${locale}: Clear Path is offered only for a set folder and saves an empty value for its own server`, async () => {
+    for (const region of ["global", "japan"]) {
+      const other = region === "global" ? "japan" : "global";
+      const h = harness(locale, { gameDirs: { [region]: `/test/${region}`, [other]: "" } });
+      const row = (name) => h.rows().rows.find((r) => r.tree.name === `Game_${name}`);
+      const clear = (name) => row(name).hits.find((hit) => hit.name === h.T("settings.clearPath"));
+      assert.equal(clear(other), undefined, "nothing to clear");
+      await clear(region).fn();
+      assert.deepEqual(h.requests, [["settings.set", { key: `gameDir.${region}`, value: "" }]]);
+    }
+  });
+}
