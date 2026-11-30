@@ -828,14 +828,15 @@
 			"server": {
 				"label": "Students From",
 				"global": "Global",
-				"japan": "Japan"
+				"japan": "JP"
 			},
 			"gameDir": "Game Folder",
-			"gameDirLabel": {"global": "Global Game Folder", "japan": "Japan Game Folder"},
-			"gameDirMissing": {"global": "Global game folder not set", "japan": "Japan game folder not set"},
+			"gameDirLabel": {"global": "Global Game Folder", "japan": "JP Game Folder"},
+			"gameDirMissing": {"global": "Global game folder not set", "japan": "JP game folder not set"},
 			"library": "Mod Library",
 			"output": "Classic Tools Output Folder",
 			"detect": "Detect",
+			"clearPath": "Clear Path",
 			"notSet": "Not set",
 			"saved": "Saved",
 			"button": "Settings",
