@@ -857,6 +857,14 @@ textarea {
 .plain-popup .message-actions {
   margin-top: 10px;
 }
+/* the plain message sizes its buttons itself, the close button's square included */
+.plain-popup .message-button {
+  min-width: 0;
+}
+/* a fallback font's taller glyphs must not read as more text to scroll to */
+.plain-message-lines p {
+  overflow: clip;
+}
 .spine-license-plain h2 {
   font:
     600 48px / 1.2 system-ui,

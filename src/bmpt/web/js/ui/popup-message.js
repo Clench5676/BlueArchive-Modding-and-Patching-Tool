@@ -245,10 +245,12 @@ export function plainMessage(
       NGUI.fontSizeFor(heading.text, heading.fs),
     ),
   );
-  if (dismissable)
+  if (dismissable) {
+    const closer = button("×", () => finish(null), "close");
+    closer.setAttribute("aria-label", T("display.close"));
     box.appendChild(
       styleBox(
-        button("×", () => finish(null), "close"),
+        closer,
         {
           x: frame.w - POPUP_FRAME.close.right - CONTROL.icon.h,
           y: POPUP_FRAME.close.top,
@@ -258,7 +260,7 @@ export function plainMessage(
         CONTROL.icon.h,
       ),
     );
-  if (dismissable) box.children.at(-1).setAttribute("aria-label", T("display.close"));
+  }
   const content = styleBox(el("div", "plain-message-lines"), {
     x: layout.content.x,
     y: FRAME_Y + frame.h / 2 - layout.y0,
