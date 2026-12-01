@@ -222,7 +222,8 @@
 			"original_file_crc32": "CRC32 ของไฟล์ต้นฉบับ: {crc}",
 			"match_yes": "CRC ตรงกัน: ✅ ใช่",
 			"match_no": "CRC ตรงกัน: ❌ ไม่",
-			"correction_failed_file_not_generated": "แก้ไข CRC ไม่สำเร็จ, สร้างไฟล์ \"{name}\" ไม่ได้"
+			"correction_failed_file_not_generated": "แก้ไข CRC ไม่สำเร็จ, สร้างไฟล์ \"{name}\" ไม่ได้",
+			"target_crc_unavailable": "ไม่สามารถระบุ CRC เป้าหมายได้: \"{name}\""
 		},
 		"spine": {
 			"version_conflict_header": "ปฏิเสธไฟล์ .skel ต่อไปนี้: เวอร์ชัน Spine ไม่ตรงกับเป้าหมาย ({major_minor}.x)",

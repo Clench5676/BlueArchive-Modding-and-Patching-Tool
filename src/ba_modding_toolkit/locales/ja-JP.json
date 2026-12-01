@@ -222,7 +222,8 @@
 			"original_file_crc32": "元のファイルのCRC32：{crc}",
 			"match_yes": "CRC一致：✅ はい",
 			"match_no": "CRC一致：❌ いいえ",
-			"correction_failed_file_not_generated": "CRC修正に失敗しました。最終ファイル「{name}」を生成できませんでした。"
+			"correction_failed_file_not_generated": "CRC修正に失敗しました。最終ファイル「{name}」を生成できませんでした。",
+			"target_crc_unavailable": "ターゲット CRC を取得できません：\"{name}\"。"
 		},
 		"spine": {
 			"version_conflict_header": "以下の.skelファイルはSpineバージョンが対象バージョン（{major_minor}.x）と一致しないため、置き換えを拒否しました：",
