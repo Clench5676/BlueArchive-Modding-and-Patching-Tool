@@ -474,8 +474,15 @@ def consume_upgrade_handoff() -> bool:
         return False
 
 
+def _previous_app(app: Path) -> Path:
+    """Where the swap helper keeps the installed app until the new one is in its place."""
+    return app.with_name(f".{app.name}.previous")
+
+
 def macos_script(dmg: Path, app: Path, pid: int) -> str:
     """Return the shell script that swaps the app for the one in a disk image once this process has quit.
+
+    The installed app is renamed aside first and moved back when the new one cannot take its place.
 
     Args:
         dmg: The downloaded disk image; removed after the swap.
@@ -484,9 +491,22 @@ def macos_script(dmg: Path, app: Path, pid: int) -> str:
     """
     q = shlex.quote
     staged = app.with_name(f".{app.stem}.update.app")
+    previous = _previous_app(app)
     return f"""#!/bin/sh
 # waits for the app to quit, then replaces it with the one in the downloaded disk image and starts it again
 while kill -0 {pid} 2>/dev/null; do sleep 0.5; done
+swap() {{
+  # the installed app is kept aside until the new one is in place, and moved back if that fails
+  rm -rf {q(str(previous))}
+  [ ! -e {q(str(previous))} ] || return 1
+  mv {q(str(app))} {q(str(previous))} || return 1
+  if mv {q(str(staged))} {q(str(app))}; then
+    rm -rf {q(str(previous))}
+    return 0
+  fi
+  mv {q(str(previous))} {q(str(app))}
+  return 1
+}}
 MNT=$(mktemp -d)
 hdiutil attach -nobrowse -readonly -mountpoint "$MNT" {q(str(dmg))} >/dev/null
 STATUS=$?
@@ -500,9 +520,10 @@ SRC=$(find "$MNT" -maxdepth 1 -name '*.app' | head -n 1)
 UPDATED=0
 if [ -n "$SRC" ]; then
   rm -rf {q(str(staged))}
-  if ditto "$SRC" {q(str(staged))} && rm -rf {q(str(app))} && mv {q(str(staged))} {q(str(app))}; then
+  if ditto "$SRC" {q(str(staged))} && swap; then
     UPDATED=1
   fi
+  rm -rf {q(str(staged))}
 fi
 hdiutil detach "$MNT" >/dev/null
 rmdir "$MNT"

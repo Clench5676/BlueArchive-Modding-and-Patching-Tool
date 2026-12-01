@@ -276,6 +276,57 @@ def test_macos_helper_restarts_the_installed_app_when_the_image_cannot_mount(tmp
     assert list(temporary.iterdir()) == []
 
 
+def run_helper(tmp_path: Path, script: str, stubs: dict[str, str]) -> subprocess.CompletedProcess:
+    """Run a macOS swap helper with stand-ins for ``open`` and whatever else ``stubs`` names."""
+    folder, temporary = tmp_path / "bin", tmp_path / "tmp"
+    folder.mkdir()
+    temporary.mkdir()
+    stubs = {"open": 'printf \'%s\\n\' "$@" >> "$OPENED"', **stubs}
+    for name, body in stubs.items():
+        (folder / name).write_text(f"#!/bin/sh\n{body}\n")
+        (folder / name).chmod(0o755)
+    helper = tmp_path / "helper.sh"
+    helper.write_text(script)
+    env = {"PATH": f"{folder}:/usr/bin:/bin", "TMPDIR": str(temporary), "OPENED": str(tmp_path / "opened.txt")}
+    return subprocess.run(["/bin/sh", str(helper)], env=env, timeout=30)
+
+
+def swap_fixture(tmp_path: Path, source: str) -> tuple[Path, Path, int]:
+    """An installed app holding "old", a new one holding "new" at ``source``, and a process that has ended."""
+    apps = tmp_path / "Apps"
+    app = apps / "Tool's App.app"
+    app.mkdir(parents=True)
+    (app / "version").write_text("old")
+    new = apps / source
+    new.mkdir(parents=True)
+    (new / "version").write_text("new")
+    gone = subprocess.Popen([sys.executable, "-c", "pass"])
+    gone.wait()
+    return app, new, gone.pid
+
+
+# refuses to move the new app, whose path the stub recognizes, and runs every other move
+FAILING_MOVE = 'case "$1" in *{marker}*) exit 1 ;; esac\nexec /bin/mv "$@"'
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="macOS swap helper")
+@pytest.mark.parametrize("fails", [False, True])
+def test_macos_helper_keeps_the_old_app_until_the_images_app_is_in_place(tmp_path, fails):
+    app, image, pid = swap_fixture(tmp_path, "image/New.app")
+    dmg = tmp_path / "new app.dmg"
+    dmg.write_bytes(b"image")
+    # attach: -nobrowse -readonly -mountpoint <folder> <image>
+    hdiutil = f'if [ "$1" = attach ]; then cp -R "{image.parent}/New.app" "$5/"; else rm -rf "$2/New.app"; fi'
+    stubs = {"hdiutil": hdiutil}
+    if fails:
+        stubs["mv"] = FAILING_MOVE.format(marker=".update.app")
+    assert run_helper(tmp_path, updater.macos_script(dmg, app, pid), stubs).returncode == 0
+    assert (app / "version").read_text() == ("old" if fails else "new")
+    assert sorted(p.name for p in app.parent.iterdir()) == sorted([app.name, "image"])
+    assert not dmg.exists()
+    assert (tmp_path / "opened.txt").read_text().splitlines()[-1] == str(app)
+
+
 def test_install_refuses_development_runs(tmp_path):
     with pytest.raises(ServiceError) as e:
         updater.install(tmp_path / "x.dmg", "0" * 32)
