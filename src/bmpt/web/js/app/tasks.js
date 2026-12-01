@@ -9,7 +9,11 @@ import { PANEL, panelTree, panelView } from "./task-panel-layout.js";
 
 // jobs.list at most this often while the panel is open; job progress arrives up to ten times a second
 const REFRESH_MS = 250;
-const RING_SCALE = 0.38; // the button's running mark: LoadingIcon (75 units) at about a third of the button
+// the button's running mark: a white badge (.top-tasks-ring) over the icon's lower right corner, the LoadingIcon
+// turning in it in the icon's navy (the prefab's white ring is lost on the white top bar)
+const RING_BADGE_PX = 22;
+const RING_PX = 20;
+const RING_INK = "#466399/1.00";
 const QUEUE_EVENTS = [
   "job.queued",
   "job.started",
@@ -67,10 +71,9 @@ async function markRunning() {
     const { ring } = await loadPrefabs();
     if (!ring || !mark.isConnected) return;
     // a loadingRing widget: NGUI.render turns it as the prefab's TweenRotation does
-    const side = 75 * RING_SCALE;
-    const colour = ring.widgets?.find((w) => "sprite" in w)?.color;
-    const tree = NGUI.node("Ring", [0, 0], [{ loadingRing: true, w_: side, h_: side, pivot: 4, color: colour }]);
-    await NGUI.render(tree, mark, { scale: S, origin: [(side * S) / 2, (side * S) / 2] });
+    const side = RING_PX / S;
+    const tree = NGUI.node("Ring", [0, 0], [{ loadingRing: true, w_: side, h_: side, pivot: 4, color: RING_INK }]);
+    await NGUI.render(tree, mark, { scale: S, origin: [RING_BADGE_PX / 2, RING_BADGE_PX / 2] });
   } catch (err) {
     console.error("tasks ring", err);
   }
