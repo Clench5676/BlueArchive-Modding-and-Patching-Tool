@@ -551,7 +551,6 @@ afterEach(async () => {
 });
 
 test("fitting message lines together keeps the size floor and all text when extra wrapping is needed", async () => {
-  const NGUI = await import("../../src/bmpt/web/js/ui/ngui.js");
   const text = "A long explanation ".repeat(60).trim();
   const opened = Popup.message({ title: "Help", lines: ["On", text], width: 700, fitTogether: [0, 1] });
   await drawn(dialog, "close");
@@ -784,7 +783,6 @@ test("the untested game version confirmation fits the UIPopup_Sort frame in all 
 });
 
 test("shared message sizes and scrolling preserve complete paths with and without row buttons", async () => {
-  const NGUI = await import("../../src/bmpt/web/js/ui/ngui.js");
   // long enough to scroll at the light box's smaller type as well
   const path = "Intro_Shoulder_L/".repeat(180),
     name = "x".repeat(360);
@@ -3891,7 +3889,6 @@ test("release notes never run HTML or load images, scroll, retain the offer and 
 });
 
 test("release notes draw their Markdown in the UI language: headings larger, items with a hanging bullet", async () => {
-  const NGUI = await import("../../src/bmpt/web/js/ui/ngui.js");
   const { scriptOf } = await import("../../src/bmpt/web/js/app/release-notes.js");
   const shipped = readFileSync(new URL("../../src/bmpt/assets/release-notes/0.7.0.md", import.meta.url), "utf8");
   const chineseUi = JSON.parse(readFileSync(new URL("../../src/bmpt/locales/zh-CN.json", import.meta.url))).webui;
