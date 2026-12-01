@@ -297,10 +297,7 @@ def build_api(s: Services) -> RpcRegistry:
         return (
             downloaded
             if (
-                info is not None
-                and downloaded is not None
-                and downloaded[2] == info.version
-                and downloaded[0].is_file()
+                info is not None and downloaded is not None and downloaded[2] == info.version and downloaded[0].exists()
             )
             else None
         )
@@ -363,7 +360,7 @@ def build_api(s: Services) -> RpcRegistry:
         downloaded = downloaded_update(s.update_info)
         if s.window is None:
             raise ServiceError("update_unsupported")
-        if downloaded is None or Path(file) != downloaded[0] or not downloaded[0].is_file():
+        if downloaded is None or Path(file) != downloaded[0] or not downloaded[0].exists():
             raise ServiceError("update_unavailable")
         return s.install_update(downloaded[0], downloaded[1])
 

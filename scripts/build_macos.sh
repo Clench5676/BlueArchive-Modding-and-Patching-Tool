@@ -5,11 +5,16 @@
 # (for the architecture of the build machine), with an MD5 file next to it:
 #   dist/Blue-Archive-Modding-and-Patching-Tool-<version>-macos-<arch>.dmg (+ .md5)
 # The in-app update downloads this DMG; keep the name.
+# When dist/ holds the DMG of an earlier published version of this build (one with a local git tag), the highest such
+# version, or the DMG named by DELTA_BASE_DMG, is the base of
+#   dist/Blue-Archive-Modding-and-Patching-Tool-<version>-macos-<arch>.delta
+# which the in-app update downloads instead; its MD5 is a second line in the same .md5 file.
 # Requires uv and the Xcode Command Line Tools (clang); sips / iconutil / hdiutil ship with macOS.
 #
 # Usage: scripts/build_macos.sh
 #   PYTHON=...          interpreter for the build (version or path), default 3.12.11
 #   NUITKA_VERSION=...  default 4.3
+#   DELTA_BASE_DMG=...  the published DMG the delta starts from, instead of the search in dist/
 #
 # The tkdnd bundled with tkinterdnd2 0.4.3 only loads into Tk 8.6, and python-build-standalone
 # switched to Tk 9 starting with 3.12.12, so the default is pinned to 3.12.11
@@ -159,12 +164,23 @@ ditto "$APP" "$STAGING/$APP_NAME.app"
 ln -s /Applications "$STAGING/Applications"
 
 DMG="$DIST_DIR/Blue-Archive-Modding-and-Patching-Tool-$VERSION-macos-$(uname -m).dmg"
-rm -f "$DMG" "$DMG.md5"
+DELTA="${DMG%.dmg}.delta"
+rm -f "$DMG" "$DMG.md5" "$DELTA"
 hdiutil create -volname "$APP_NAME" -srcfolder "$STAGING" -fs HFS+ -format UDZO -ov "$DMG"
 rm -rf "$STAGING"
 
 # MD5 file in md5sum format ("<hash>  <file name>"), uploaded with the DMG
 HASH=$(md5 -q "$DMG")
 echo "$HASH  $(basename "$DMG")" > "$DMG.md5"
+
+# --- Delta from the previous build in dist/ (no download) ---
+BASE=$("$PY" scripts/make_delta.py --find-base "$DMG")
+if [[ -n $BASE ]]; then
+    IFS=$'\t' read -r BASE_VERSION BASE_DMG <<<"$BASE"
+    "$PY" scripts/make_delta.py --old "$BASE_DMG" --new "$APP" --from "$BASE_VERSION" --to "$VERSION" --out "$DELTA"
+    echo "$(md5 -q "$DELTA")  $(basename "$DELTA")" >> "$DMG.md5"
+else
+    echo "Note: no earlier tagged release of this build in $DIST_DIR, no delta written"
+fi
 
 echo "Done: $DMG ($HASH)"

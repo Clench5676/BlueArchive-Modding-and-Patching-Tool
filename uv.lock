@@ -66,6 +66,7 @@ dependencies = [
     { name = "ttkbootstrap" },
     { name = "typed-argument-parser" },
     { name = "unitypy" },
+    { name = "zstandard", marker = "sys_platform == 'darwin'" },
 ]
 
 [package.dev-dependencies]
@@ -86,6 +87,7 @@ requires-dist = [
     { name = "ttkbootstrap", specifier = ">=1.10.1" },
     { name = "typed-argument-parser", specifier = ">=1.12.0" },
     { name = "unitypy", specifier = "==1.25.4" },
+    { name = "zstandard", marker = "sys_platform == 'darwin'", specifier = ">=0.25.0" },
 ]
 
 [package.metadata.requires-dev]
@@ -960,4 +962,20 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/a5/fa/0f9a29f6cfcb982b842a7d1cc18be85c0eac6abd859d4a3278439648ee16/unitypy-1.25.4-cp314-cp314t-win32.whl", hash = "sha256:0bac3531a0f20c0803c9f5628a0da67fb45adcc2627494044fd26f6c8ac4eb75", size = 436475, upload-time = "2026-10-03T10:05:09.189Z" },
     { url = "https://files.pythonhosted.org/packages/56/62/16db23462ef2aef183c4829b1a906ab0ebacd5cec30b3bed2e283c4376cf/unitypy-1.25.4-cp314-cp314t-win_amd64.whl", hash = "sha256:8971915ed1f8c497a5287bc8c1eb956ce0d59365f335806189e38da3f8ce4c58", size = 440343, upload-time = "2026-10-03T10:05:10.566Z" },
     { url = "https://files.pythonhosted.org/packages/52/39/5f1fa1690d464e9e52610b2c56b3ccf776514bc17d5de74420bcebb5748b/unitypy-1.25.4-cp314-cp314t-win_arm64.whl", hash = "sha256:d36169296acba9916bcbe6404651adc218db67c5c08794531f17e1bd6a91ddaa", size = 442538, upload-time = "2026-10-03T10:05:11.868Z" },
+]
+
+[[package]]
+name = "zstandard"
+version = "0.25.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/fd/aa/3e0508d5a5dd96529cdc5a97011299056e14c6505b678fd58938792794b1/zstandard-0.25.0.tar.gz", hash = "sha256:7713e1179d162cf5c7906da876ec2ccb9c3a9dcbdffef0cc7f70c3667a205f0b", size = 711513, upload-time = "2025-09-14T22:15:54.002Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/2a/83/c3ca27c363d104980f1c9cee1101cc8ba724ac8c28a033ede6aab89585b1/zstandard-0.25.0-cp311-cp311-macosx_10_9_x86_64.whl", hash = "sha256:933b65d7680ea337180733cf9e87293cc5500cc0eb3fc8769f4d3c88d724ec5c", size = 795254, upload-time = "2025-09-14T22:16:26.137Z" },
+    { url = "https://files.pythonhosted.org/packages/ac/4d/e66465c5411a7cf4866aeadc7d108081d8ceba9bc7abe6b14aa21c671ec3/zstandard-0.25.0-cp311-cp311-macosx_11_0_arm64.whl", hash = "sha256:a3f79487c687b1fc69f19e487cd949bf3aae653d181dfb5fde3bf6d18894706f", size = 640559, upload-time = "2025-09-14T22:16:27.973Z" },
+    { url = "https://files.pythonhosted.org/packages/82/fc/f26eb6ef91ae723a03e16eddb198abcfce2bc5a42e224d44cc8b6765e57e/zstandard-0.25.0-cp312-cp312-macosx_10_13_x86_64.whl", hash = "sha256:7b3c3a3ab9daa3eed242d6ecceead93aebbb8f5f84318d82cee643e019c4b73b", size = 795738, upload-time = "2025-09-14T22:16:56.237Z" },
+    { url = "https://files.pythonhosted.org/packages/aa/1c/d920d64b22f8dd028a8b90e2d756e431a5d86194caa78e3819c7bf53b4b3/zstandard-0.25.0-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:913cbd31a400febff93b564a23e17c3ed2d56c064006f54efec210d586171c00", size = 640436, upload-time = "2025-09-14T22:16:57.774Z" },
+    { url = "https://files.pythonhosted.org/packages/35/0b/8df9c4ad06af91d39e94fa96cc010a24ac4ef1378d3efab9223cc8593d40/zstandard-0.25.0-cp313-cp313-macosx_10_13_x86_64.whl", hash = "sha256:ec996f12524f88e151c339688c3897194821d7f03081ab35d31d1e12ec975e94", size = 795735, upload-time = "2025-09-14T22:17:26.042Z" },
+    { url = "https://files.pythonhosted.org/packages/3f/06/9ae96a3e5dcfd119377ba33d4c42a7d89da1efabd5cb3e366b156c45ff4d/zstandard-0.25.0-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:a1a4ae2dec3993a32247995bdfe367fc3266da832d82f8438c8570f989753de1", size = 640440, upload-time = "2025-09-14T22:17:27.366Z" },
+    { url = "https://files.pythonhosted.org/packages/3d/5c/f8923b595b55fe49e30612987ad8bf053aef555c14f05bb659dd5dbe3e8a/zstandard-0.25.0-cp314-cp314-macosx_10_13_x86_64.whl", hash = "sha256:e29f0cf06974c899b2c188ef7f783607dbef36da4c242eb6c82dcd8b512855e3", size = 795887, upload-time = "2025-09-14T22:17:54.198Z" },
+    { url = "https://files.pythonhosted.org/packages/8d/09/d0a2a14fc3439c5f874042dca72a79c70a532090b7ba0003be73fee37ae2/zstandard-0.25.0-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:05df5136bc5a011f33cd25bc9f506e7426c0c9b3f9954f056831ce68f3b6689f", size = 640658, upload-time = "2025-09-14T22:17:55.423Z" },
 ]

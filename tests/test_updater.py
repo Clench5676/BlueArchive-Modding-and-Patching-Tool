@@ -182,9 +182,24 @@ def test_a_notes_file_listed_as_too_large_is_not_downloaded(monkeypatch):
 def test_pick_assets_skips_the_cli_build():
     win = "-windows-x64.exe"
     assets = release("0.1.0", f"BAMPT-cli-0.1.0{win}", f"BAMPT-0.1.0{win}", f"BAMPT-0.1.0{win}.md5")["assets"]
-    build, checksum = updater.pick_assets(assets, win, "0.1.0")
-    assert build.name == f"BAMPT-0.1.0{win}" and checksum.name == build.name + ".md5"
-    assert updater.pick_assets(assets, None, "0.1.0") == (None, None)
+    build, checksum, change = updater.pick_assets(assets, win, "0.1.0")
+    assert build.name == f"BAMPT-0.1.0{win}" and checksum.name == build.name + ".md5" and change is None
+    assert updater.pick_assets(assets, None, "0.1.0") == (None, None, None)
+
+
+@pytest.mark.parametrize("arch", ["arm64", "x86_64"])
+def test_pick_assets_finds_the_delta_named_like_the_disk_image(arch):
+    suffix = f"-macos-{arch}.dmg"
+    stem = f"BAMPT-0.1.1-macos-{arch}"
+    names = [f"{stem}.dmg", f"{stem}.dmg.md5", f"{stem}.delta", "BAMPT-0.1.1-macos-other.delta"]
+    _, _, change = updater.pick_assets(release("0.1.1", *names)["assets"], suffix, "0.1.1")
+    assert change.name == f"{stem}.delta"
+    # a release without one stays what it was
+    build, checksum, change = updater.pick_assets(release("0.1.1", *names[:2])["assets"], suffix, "0.1.1")
+    assert build and checksum and change is None
+    # only disk images have deltas
+    windows = [f"BAMPT-0.1.1{WIN}", f"BAMPT-0.1.1{WIN}.delta", "BAMPT-0.1.1-windows-x64.delta"]
+    assert updater.pick_assets(release("0.1.1", *windows)["assets"], WIN, "0.1.1")[2] is None
 
 
 def test_parse_md5():
@@ -193,6 +208,17 @@ def test_parse_md5():
     assert updater.parse_md5(f"{h.upper()} *app.dmg", "app.dmg") == h
     assert updater.parse_md5(h, "app.dmg") == h
     assert updater.parse_md5(f"{h}  other.dmg", "app.dmg") is None
+
+
+def test_parse_md5_reads_each_line_of_a_build_with_a_delta():
+    image, change = "a" * 32, "b" * 32
+    for newline in ("\n", "\r\n"):
+        text = f"{image}  app.dmg{newline}{change}  app.delta{newline}"
+        assert updater.parse_md5(text, "app.dmg") == image
+        assert updater.parse_md5(text, "app.delta") == change
+        assert updater.parse_md5(text, "other.delta") is None
+    # a line naming the file wins over an earlier hash without a name
+    assert updater.parse_md5(f"{image}\n{change}  app.delta\n", "app.delta") == change
 
 
 def test_download_checks_the_md5(tmp_path, monkeypatch):
@@ -274,6 +300,82 @@ def test_macos_helper_restarts_the_installed_app_when_the_image_cannot_mount(tmp
     assert app.is_dir() and dmg.read_bytes() == b"not an image"
     assert "attach" in (tmp_path / "hdiutil.txt").read_text()
     assert list(temporary.iterdir()) == []
+
+
+def run_helper(tmp_path: Path, script: str, stubs: dict[str, str]) -> subprocess.CompletedProcess:
+    """Run a macOS swap helper with stand-ins for ``open`` and whatever else ``stubs`` names."""
+    folder, temporary = tmp_path / "bin", tmp_path / "tmp"
+    folder.mkdir()
+    temporary.mkdir()
+    stubs = {"open": 'printf \'%s\\n\' "$@" >> "$OPENED"', **stubs}
+    for name, body in stubs.items():
+        (folder / name).write_text(f"#!/bin/sh\n{body}\n")
+        (folder / name).chmod(0o755)
+    helper = tmp_path / "helper.sh"
+    helper.write_text(script)
+    env = {"PATH": f"{folder}:/usr/bin:/bin", "TMPDIR": str(temporary), "OPENED": str(tmp_path / "opened.txt")}
+    return subprocess.run(["/bin/sh", str(helper)], env=env, timeout=30)
+
+
+def swap_fixture(tmp_path: Path, source: str) -> tuple[Path, Path, int]:
+    """An installed app holding "old", a new one holding "new" at ``source``, and a process that has ended."""
+    apps = tmp_path / "Apps"
+    app = apps / "Tool's App.app"
+    app.mkdir(parents=True)
+    (app / "version").write_text("old")
+    new = apps / source
+    new.mkdir(parents=True)
+    (new / "version").write_text("new")
+    gone = subprocess.Popen([sys.executable, "-c", "pass"])
+    gone.wait()
+    return app, new, gone.pid
+
+
+# refuses to move the new app, whose path the stub recognizes, and runs every other move
+FAILING_MOVE = 'case "$1" in *{marker}*) exit 1 ;; esac\nexec /bin/mv "$@"'
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="macOS swap helper")
+@pytest.mark.parametrize("fails", [False, True])
+def test_macos_helper_moves_a_staged_app_into_place_or_keeps_the_old_one(tmp_path, fails):
+    app, staged, pid = swap_fixture(tmp_path, ".Tool's App.delta-x1.app")
+    script = updater.macos_script(staged, app, pid)
+    assert "hdiutil" not in script and "ditto" not in script
+    stubs = {"hdiutil": "exit 9"}
+    if fails:
+        stubs["mv"] = FAILING_MOVE.format(marker=".delta-x1")
+    assert run_helper(tmp_path, script, stubs).returncode == 0
+    assert (app / "version").read_text() == ("old" if fails else "new")
+    assert sorted(p.name for p in app.parent.iterdir()) == [app.name]  # nothing staged or kept aside remains
+    opened = (tmp_path / "opened.txt").read_text().splitlines()
+    assert opened == ([str(app)] if fails else ["--env", "BAMT_UPDATE_APPLIED=1", str(app)])
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="macOS swap helper")
+@pytest.mark.parametrize("fails", [False, True])
+def test_macos_helper_keeps_the_old_app_until_the_images_app_is_in_place(tmp_path, fails):
+    app, image, pid = swap_fixture(tmp_path, "image/New.app")
+    dmg = tmp_path / "new app.dmg"
+    dmg.write_bytes(b"image")
+    # attach: -nobrowse -readonly -mountpoint <folder> <image>
+    hdiutil = f'if [ "$1" = attach ]; then cp -R "{image.parent}/New.app" "$5/"; else rm -rf "$2/New.app"; fi'
+    stubs = {"hdiutil": hdiutil}
+    if fails:
+        stubs["mv"] = FAILING_MOVE.format(marker=".update.app")
+    assert run_helper(tmp_path, updater.macos_script(dmg, app, pid), stubs).returncode == 0
+    assert (app / "version").read_text() == ("old" if fails else "new")
+    assert sorted(p.name for p in app.parent.iterdir()) == sorted([app.name, "image"])
+    assert not dmg.exists()
+    assert (tmp_path / "opened.txt").read_text().splitlines()[-1] == str(app)
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="macOS swap helper")
+def test_macos_helper_installs_nothing_when_the_old_app_cannot_be_set_aside(tmp_path):
+    app, staged, pid = swap_fixture(tmp_path, ".Tool's App.delta-x1.app")
+    # the first move, the installed app's, fails
+    stubs = {"mv": "exit 1"}
+    assert run_helper(tmp_path, updater.macos_script(staged, app, pid), stubs).returncode == 0
+    assert (app / "version").read_text() == "old" and not staged.exists()
 
 
 def test_install_refuses_development_runs(tmp_path):
@@ -711,6 +813,68 @@ def test_release_requires_exact_prerelease_version(release_workspace, build_vers
     else:
         assert result.returncode != 0 and "is not a 0.1.0-alpha build" in result.stderr
         assert not Path(env["BAMT_RELEASE_LOG"]).exists()
+
+
+MAC_BUILD = "Blue-Archive-Modding-and-Patching-Tool-0.1.0-macos-arm64"
+
+
+def uploaded(env: dict[str, str]) -> list[str]:
+    return [json.loads(line) for line in Path(env["BAMT_RELEASE_LOG"]).read_text().splitlines()][-1]
+
+
+@pytest.mark.parametrize("sidecar", ["missing", "image only", "no newline", "both"])
+def test_release_uploads_a_delta_and_lists_it_in_the_images_md5(release_workspace, sidecar: str) -> None:
+    repo, env = release_workspace
+    image, change = f"{MAC_BUILD}.dmg", f"{MAC_BUILD}.delta"
+    digest = hashlib.md5(b"fixture build").hexdigest()
+    lines = f"{digest}  {image}\n{digest}  {change}\n"
+    if sidecar != "missing":
+        text = {"image only": f"{digest}  {image}\n", "no newline": f"{digest}  {image}", "both": lines}[sidecar]
+        (repo / (image + ".md5")).write_text(text)
+    result = run_release(repo, env, change, image)  # the order of the arguments does not matter
+    assert result.returncode == 0, result.stderr
+    assert (repo / (image + ".md5")).read_text() == lines
+    assert uploaded(env)[-3:] == [image, image + ".md5", change]
+    assert "warning: " + change not in result.stderr
+
+
+@pytest.mark.parametrize(
+    "names, message",
+    [
+        ([f"{MAC_BUILD}.delta"], "needs its disk image"),
+        ([f"{MAC_BUILD}.delta", MAC_BUILD.replace("arm64", "x86_64") + ".dmg"], "needs its disk image"),
+        (["Blue-Archive-Modding-and-Patching-Tool-0.1.1-macos-arm64.delta"], "is not a 0.1.0 build"),
+        (["Blue-Archive-Modding-and-Patching-Tool-0.1.0-windows-x64.delta"], "is not a 0.1.0 build"),
+    ],
+)
+def test_release_rejects_a_delta_without_its_build(release_workspace, names: list[str], message: str) -> None:
+    repo, env = release_workspace
+    result = run_release(repo, env, *names)
+    assert result.returncode != 0 and message in result.stderr
+    assert not Path(env["BAMT_RELEASE_LOG"]).exists()
+
+
+def test_release_rejects_a_delta_that_differs_from_its_md5(release_workspace) -> None:
+    repo, env = release_workspace
+    image, change = f"{MAC_BUILD}.dmg", f"{MAC_BUILD}.delta"
+    digest = hashlib.md5(b"fixture build").hexdigest()
+    (repo / (image + ".md5")).write_text(f"{digest}  {image}\n{'0' * 32}  {change}\n")
+    result = run_release(repo, env, image, change)
+    assert result.returncode != 0 and f"MD5 mismatch: {change}" in result.stderr
+    assert not Path(env["BAMT_RELEASE_LOG"]).exists()
+
+
+def test_release_checks_the_images_own_line_and_warns_about_a_delta_left_out(release_workspace) -> None:
+    repo, env = release_workspace
+    image, change = f"{MAC_BUILD}.dmg", f"{MAC_BUILD}.delta"
+    digest = hashlib.md5(b"fixture build").hexdigest()
+    (repo / (image + ".md5")).write_text(f"{digest}  {change}\n{'0' * 32}  {image}\n")
+    result = run_release(repo, env, image)
+    assert result.returncode != 0 and f"MD5 mismatch: {image}" in result.stderr
+    (repo / (image + ".md5")).write_text(f"{digest}  {image}\n{digest}  {change}\n")
+    result = run_release(repo, env, image)
+    assert result.returncode == 0, result.stderr
+    assert f"warning: {change} is listed" in result.stderr and change not in uploaded(env)
 
 
 def test_release_notes_belong_to_the_exact_detected_tag():

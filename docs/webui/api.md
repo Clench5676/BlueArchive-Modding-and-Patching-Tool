@@ -55,7 +55,7 @@ one changes are in the other files ([`README.md`](README.md)).
 | `os.reveal {path}` | reveal in the file manager |
 | `debug.trace {events}` / `preview.failed {url, step, error}` | input tracing with `--debug` / bounded preview diagnostics in the session log |
 | `app.log` / `app.logFolder` / `app.report {context?, event?}` / `app.frontendError {event, context?}` | the session log and its folder / create a local error report / record a front-end error |
-| `app.checkUpdate` / `app.update` / `app.installUpdate {file}` / `app.openReleasePage {page?}` | the update check, download (job) and install; open the release page (validated URL only) |
+| `app.checkUpdate` / `app.update` / `app.installUpdate {file}` / `app.openReleasePage {page?}` | the update check, download (job; the build, or on macOS the app staged from deltas) and install; open the release page (validated URL only) |
 | `app.releaseNotes` / `app.upgradeNotes` / `app.upgradeNotesPresented {version}` | the running version's shipped notes / the once-per-upgrade offer / acknowledge it |
 | `app.tours {launching?}` / `app.tourPresented {versions}` | pending feature tour pages / acknowledge them |
 | `app.ready {timings?}` / `app.timings` | the page reports boot phases done / startup phase durations |

@@ -237,9 +237,10 @@ class WindowMixin:
             if self._startup_ready or self.safe_mode:
                 return
             self._startup_ready = True
-        from ..host.updater import finalize_windows_update
+        from ..host.updater import discard_staged_updates, finalize_windows_update
 
         finalize_windows_update()
+        discard_staged_updates()
         threading.Thread(target=self._warm, name="bamt-library", daemon=True).start()
 
     def _warm(self) -> None:
@@ -452,8 +453,8 @@ class WindowMixin:
         The reservation holds until the native window closes or refuses the update.
 
         Args:
-            path: The downloaded installer.
-            md5: Its MD5, verified before it runs.
+            path: The downloaded installer or the staged app.
+            md5: Its digest, verified before it is installed.
 
         Raises:
             ServiceError: ``busy`` while an update is installing; ``classic_open`` while a classic window is open;
