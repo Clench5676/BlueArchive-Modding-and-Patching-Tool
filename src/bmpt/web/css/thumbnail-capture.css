@@ -149,9 +149,7 @@
 .thumbnail-raw-caption {
   position: absolute;
   color: #2b496e;
-  font:
-    500 24px / 1.3 RHR,
-    sans-serif;
+  font: var(--w) 24px / 1.3 var(--font);
   pointer-events: none;
 }
 .thumbnail-feedback {

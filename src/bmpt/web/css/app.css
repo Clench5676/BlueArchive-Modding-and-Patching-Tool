@@ -1,57 +1,73 @@
 /* Game-style UI: frames come from the game's prefabs (ngui.js); these rules only cover the stage, hosts, hit areas,
-   the top bar, the navigation and the few texts the game has no widget for. One font weight, like the game.
+   the top bar, the navigation and the few texts the game has no widget for. The game's fonts and weights.
    Fixed 1920 x 1080 stage scaled to the window. */
 
+/* The game's Global client draws English in Noto Sans and Chinese in Noto Sans TC (variable files, weights
+   400 to 700). "BMPT Latin" holds the Latin, Greek and Cyrillic of every stack, so letters and digits look the same
+   in every language; the CJK files have Simplified and Traditional glyph forms, and no Hangul or Thai. */
 @font-face {
-  font-family: "RHR";
-  font-weight: 500;
-  src: url("../fonts/ResourceHanRoundedCN-Medium.woff2") format("woff2");
+  font-family: "BMPT Latin";
+  font-weight: 400 700;
+  src: url("../fonts/NotoSans-VF.woff2") format("woff2");
+  unicode-range: U+0000-024F, U+0370-03FF, U+0400-04FF, U+2000-206F, U+2070-209F, U+20A0-20CF;
 }
-/* The same font for Latin only (the file is fetched once): Resource Han Rounded CN has Simplified Chinese glyph forms
-   and punctuation and no Hangul, so in zh-TW, ja and ko the CJK text comes from that language's system font, the
-   letters and digits stay the page's */
 @font-face {
-  font-family: "RHR Latin";
-  font-weight: 500;
-  src: url("../fonts/ResourceHanRoundedCN-Medium.woff2") format("woff2");
-  unicode-range: U+0000-024F, U+2070-209F, U+20A0-20CF;
+  font-family: "BMPT SC";
+  font-weight: 400 700;
+  src: url("../fonts/NotoSansSC-VF.woff2") format("woff2");
+}
+@font-face {
+  font-family: "BMPT TC";
+  font-weight: 400 700;
+  src: url("../fonts/NotoSansTC-VF.woff2") format("woff2");
 }
 
 :root {
   --navy-text: #2c4564;
-  --w: 500;
   /* the pointer: the game's own once cursor.js has read it (the system cursor without a game); one for everything
      and one for what reacts to a press (the game shows the same pointer on both) */
   --cursor: default;
   --cursor-press: pointer;
 }
-/* per language (the html lang, i18n.js, or an element's own): zh-CN and en-US draw everything with RHR, the others
-   their own system fonts for CJK and Thai (macOS, Windows, Linux), RHR last for a glyph none of them has. ngui.textWidth
-   measures with the stack the text draws with */
+/* per language (the html lang, i18n.js, or an element's own): zh-CN and en-US draw everything in the page's fonts,
+   zh-TW its Traditional forms; ja, ko and th their own system fonts for CJK and Thai (macOS, Windows, Linux), with the
+   page's Latin, and "BMPT SC" last for a glyph none of them has. ngui.textWidth measures with the stack the text
+   draws with */
 :root,
 [lang="zh-CN"],
 [lang="en-US"] {
-  --font: "RHR", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --font: "BMPT Latin", "BMPT SC", "PingFang SC", "Microsoft YaHei", sans-serif;
 }
 :lang(zh-TW) {
   --font:
-    "RHR Latin", "PingFang TC", "Microsoft JhengHei UI", "Microsoft JhengHei", "Noto Sans CJK TC", "RHR", sans-serif;
+    "BMPT Latin", "BMPT TC", "PingFang TC", "Microsoft JhengHei UI", "Microsoft JhengHei", "Noto Sans CJK TC",
+    sans-serif;
 }
 :lang(ja) {
   --font:
-    "RHR Latin", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo UI", "Noto Sans CJK JP", "RHR",
-    sans-serif;
+    "BMPT Latin", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo UI", "Noto Sans CJK JP",
+    "BMPT SC", sans-serif;
 }
 :lang(ko) {
-  --font: "RHR Latin", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", "RHR", sans-serif;
+  --font: "BMPT Latin", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", "BMPT SC", sans-serif;
 }
 :lang(th) {
-  --font: "RHR Latin", "Thonburi", "Sukhumvit Set", "Leelawadee UI", "Tahoma", "Noto Sans Thai", "RHR", sans-serif;
+  --font: "BMPT Latin", "Thonburi", "Sukhumvit Set", "Leelawadee UI", "Tahoma", "Noto Sans Thai", "BMPT SC", sans-serif;
+}
+/* the weight text draws with when it is not bold, per language as the game draws it: English in Regular, the
+   others in Medium (page-font.js languageWeight measures with the same) */
+:root,
+[lang] {
+  --w: 500;
+}
+:lang(en) {
+  --w: 400;
 }
 /* text in another language than the page's (each language's name in the language list) draws with its own stack: a
    Korean screen's fonts have no glyph for some Simplified characters and would mix two fonts in one name */
 .stage [lang] {
   font-family: var(--font);
+  font-weight: var(--w);
 }
 
 * {
@@ -516,6 +532,11 @@ textarea {
 .ngui-host {
   position: absolute;
   inset: 0;
+}
+/* the effect layer behind a gradient label (ngui.js): its text comes from data-text, so the label's textContent
+   holds the text once */
+.ngui-label-effect::before {
+  content: attr(data-text);
 }
 .card-hit {
   position: absolute;
@@ -1492,9 +1513,7 @@ textarea {
   align-items: flex-end;
   gap: 9px;
   color: #8de4ff;
-  font:
-    italic var(--w) 44px / 1 "RHR",
-    sans-serif;
+  font: italic var(--w) 44px / 1 var(--font);
   letter-spacing: 1px;
   transform: skewX(-10deg);
   -webkit-text-stroke: 1px #fff;

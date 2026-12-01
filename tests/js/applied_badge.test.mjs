@@ -22,7 +22,7 @@ globalThis.document = {
   documentElement: { lang: "en-US", appendChild() {} },
 };
 globalThis.getComputedStyle = () => ({ getPropertyValue: () => "" });
-const { LINE_PITCH, fitGroup, fontSizeFor, glyphWidth } = await import("../../src/bmpt/web/js/ui/ngui.js");
+const { LINE_PITCH, fitGroup, glyphWidth } = await import("../../src/bmpt/web/js/ui/ngui.js");
 const { BADGE_FONT_MIN, badgeCaptionBox, fitBadgeCaptions, selectedFrame, SELECTION_BADGE_SLICES, SELECTION_SLOT } =
   await import("../../src/bmpt/web/js/ui/selected-frames.js");
 
@@ -142,7 +142,7 @@ for (const locale of LOCALES)
         // width.
         const innerTop = badge.pos[1] + 37 - 3 * bw.sliceScale[1],
           innerBottom = badge.pos[1] + 37 - 61 * bw.sliceScale[1];
-        const lineHeight = fontSizeFor(text, caption.fontSize) * LINE_PITCH;
+        const lineHeight = caption.fontSize * LINE_PITCH;
         assert.ok(label.pos[1] + lineHeight / 2 <= innerTop);
         assert.ok(label.pos[1] - lineHeight / 2 >= innerBottom);
         // Minimum, default and large windows; the 1920 stage maps the prefab's 2960 units uniformly at every density.
@@ -150,9 +150,7 @@ for (const locale of LOCALES)
           for (const density of [1, 2, 3]) {
             const scale = (width / 2960) * density;
             assert.ok(glyphWidth(text, caption.fontSize) * scale <= caption.labelWidth * scale + 1e-9);
-            assert.ok(
-              fontSizeFor(text, caption.fontSize) * LINE_PITCH * scale <= (innerTop - innerBottom) * scale + 1e-9,
-            );
+            assert.ok(caption.fontSize * LINE_PITCH * scale <= (innerTop - innerBottom) * scale + 1e-9);
           }
       }
     });

@@ -1,4 +1,5 @@
 // Text effects of NGUI labels, and the label of the loading screen, in scaled CSS pixels.
+import { FONT_ASCENT, FONT_DESCENT, GLYPH_LIFT, LATIN_LIFT, isLatin } from "./page-font.js";
 
 /**
  * The CSS text-shadow of a label's NGUI effect (shadow or outline), in scaled CSS pixels. NGUI's effect
@@ -28,16 +29,47 @@ export function labelEffect(widget, scale = 1) {
 }
 
 /**
- * The distance from the bottom of a bottom-pivot label to its font baseline in ngui.js.
- * @param {string} text The label text; Latin-only text is drawn larger.
+ * The fill of a label with an NGUI gradient: the label colour multiplied by the gradient's top colour at the top of
+ * each line and by its bottom colour at the bottom, clipped to the glyphs. The label's own alpha stays the
+ * element's opacity.
+ * @param {{gradient?: string[]}} widget The label widget; gradient is its [top, bottom] "#rrggbb/a.aa" pair.
+ * @param {string} color The label colour, "#rrggbb".
+ * @param {number} pitch The line pitch in CSS pixels.
+ * @returns {Object<string, string>|null} The CSS of the gradient fill, or null when the label has no gradient.
+ */
+export function labelGradient(widget, color, pitch) {
+  const stops = widget.gradient;
+  if (!Array.isArray(stops) || stops.length !== 2) return null;
+  const rgb = (hex) => hex.match(/[a-f\d]{2}/gi)?.map((v) => parseInt(v, 16));
+  const base = rgb(color || "#ffffff");
+  const [top, bottom] = stops.map((stop) => {
+    const [hex, alpha = "1"] = stop.split("/");
+    const tint = rgb(hex);
+    if (!base || base.length !== 3 || !tint || tint.length !== 3) return null;
+    return `rgba(${base.map((v, i) => Math.round((v * tint[i]) / 255)).join(", ")}, ${Number(alpha)})`;
+  });
+  if (!top || !bottom) return null;
+  return {
+    color: "transparent",
+    WebkitTextFillColor: "transparent",
+    backgroundImage: `linear-gradient(to bottom, ${top}, ${bottom})`,
+    backgroundSize: `100% ${pitch.toFixed(2)}px`,
+    backgroundRepeat: "repeat-y",
+    backgroundOrigin: "content-box",
+    backgroundClip: "text",
+    WebkitBackgroundClip: "text",
+  };
+}
+
+/**
+ * The distance from the bottom of a bottom-pivot label to its font baseline in ngui.js: the descent of the 1.15
+ * line box (the font's descent less half the leading it lacks) and the lift ngui.js draws the text with.
+ * @param {string} text The label text; Latin-only text is lifted more.
  * @returns {number} The distance in NGUI units.
  */
 export function labelBaselineInset(text, fontSize) {
-  const latin =
-    !/[\u0e00-\u0e7f\u2e80-\u9fff\u3000-\u303f\uff00-\uffef\u3040-\u30ff\uac00-\ud7af\u1100-\u11ff\u3130-\u318f]/.test(
-      text,
-    );
-  return fontSize * (latin ? 1.12 : 1) * (0.29 + (1.15 - 1.45) / 2 + (latin ? 0.085 : 0.06) * 2);
+  const lift = isLatin(text) ? LATIN_LIFT : GLYPH_LIFT;
+  return fontSize * (FONT_DESCENT + (1.15 - FONT_ASCENT - FONT_DESCENT) / 2 + lift * 2);
 }
 
 /**
@@ -49,8 +81,8 @@ export function labelBaselineInset(text, fontSize) {
  * @returns {{top: number, bottom: number, left: number, right: number}} The padding in CSS pixels.
  */
 export function labelClipPadding(widget, fs, metrics = {}) {
-  const fontAscent = metrics.fontBoundingBoxAscent ?? fs * 1.16,
-    fontDescent = metrics.fontBoundingBoxDescent ?? fs * 0.29;
+  const fontAscent = metrics.fontBoundingBoxAscent ?? fs * FONT_ASCENT,
+    fontDescent = metrics.fontBoundingBoxDescent ?? fs * FONT_DESCENT;
   const ascent = Math.max(metrics.actualBoundingBoxAscent || 0, fontAscent);
   const descent = Math.max(metrics.actualBoundingBoxDescent || 0, fontDescent);
   const baseline = (fs * 1.15 + fontAscent - fontDescent) / 2;
@@ -172,6 +204,13 @@ export function loadingLabel(repeater, loading, text, scale, ink = {}) {
           );
         }),
       );
+  // the label at the progress line's place sets how its text is drawn (weight, spacing, gradient), as it sets the
+  // size; the effect may come from another label
+  if (anchor && anchor !== source)
+    for (const key of ["bold", "spacingX", "gradient"]) {
+      if (key in anchor.w) w[key] = structuredClone(anchor.w[key]);
+      else delete w[key];
+    }
   Object.assign(w, { text, fontSize: fs, w_: 1000 / scale, h_: fs * 1.4, pivot: 6, align: 1, ellipsis: true });
   return {
     name: "Progress",

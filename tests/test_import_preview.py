@@ -290,8 +290,14 @@ def test_missing_files_with_verified_prefabs_and_shipped_font(tmp_path):
     for prefab in prefabs.values():
         numeric_geometry(prefab)
     project = TESTS.parent.parent
-    font = ImageFont.truetype(str(project / "src/bmpt/web/fonts/ResourceHanRoundedCN-Medium.woff2"), 1000)
-    # app.css explicitly uses system Thai and Korean fonts: RHR has no glyphs for either script.
+    fonts = project / "src/bmpt/web/fonts"
+    # app.css draws Latin with Noto Sans ("BMPT Latin") and CJK with Noto Sans SC ("BMPT SC"), the line box from the
+    # first, in Medium: the normal weight of every language but English, whose Regular is narrower.
+    font = ImageFont.truetype(str(fonts / "NotoSans-VF.woff2"), 1000)
+    cjk_font = ImageFont.truetype(str(fonts / "NotoSansSC-VF.woff2"), 1000)
+    for face in (font, cjk_font):
+        face.set_variation_by_axes([500])
+    # app.css explicitly uses system Thai and Korean fonts: the page's fonts have no glyphs for either script.
     # Measure the configured macOS faces rather than their .notdef boxes in the shipped font.
     fallback_fonts = {}
     for key, path in [
@@ -300,6 +306,12 @@ def test_missing_files_with_verified_prefabs_and_shipped_font(tmp_path):
     ]:
         if Path(path).is_file():
             fallback_fonts[key] = ImageFont.truetype(path, 1000)
+
+    # the unicode-range of "BMPT Latin" in app.css
+    def latin_range(char):
+        code = ord(char)
+        return code <= 0x024F or 0x0370 <= code <= 0x04FF or 0x2000 <= code <= 0x209F or 0x20A0 <= code <= 0x20CF
+
     chars = set(chr(i) for i in range(32, 127))
     for file in [
         project / "src/bmpt/locales" / f"{locale}.json"
@@ -310,14 +322,15 @@ def test_missing_files_with_verified_prefabs_and_shipped_font(tmp_path):
     chars.difference_update("\n\r\t")
     glyphs = {}
     for char in chars:
-        face = (
-            fallback_fonts.get("thai", font)
-            if "\u0e00" <= char <= "\u0e7f"
-            else (fallback_fonts.get("hangul", font) if "\uac00" <= char <= "\ud7af" else font)
-        )
+        if "\u0e00" <= char <= "\u0e7f":
+            face = fallback_fonts.get("thai", cjk_font)
+        elif "\uac00" <= char <= "\ud7af":
+            face = fallback_fonts.get("hangul", cjk_font)
+        else:
+            face = font if latin_range(char) else cjk_font
         _, top, _, bottom = face.getbbox(char, anchor="ls")
         glyphs[char] = [face.getlength(char), -top, bottom]
-    # Preserve real pair kerning in Latin text. CJK advances do not kern in this font.
+    # Preserve real pair kerning in Latin text. CJK advances do not kern.
     kern = {}
     for left in map(chr, range(32, 127)):
         for right in map(chr, range(32, 127)):

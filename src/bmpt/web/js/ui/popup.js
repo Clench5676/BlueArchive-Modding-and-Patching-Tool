@@ -553,7 +553,8 @@ export function popupFrame(
   const titleNode = find(bg, "Label_Title_Locale");
   const titleBox = container({ w, h, padding: [POPUP_FRAME.titleTop, SPACE.xxxl, 0, SPACE.xxxl] }).inner;
   // the title one size under the game's (POPUP_TYPE), centred where the game's 72 would stand
-  const tf = textItem(NGUI, title, POPUP_TYPE.title, { maxW: titleBox.w, lines: 1 }),
+  const titleStyle = NGUI.labelStyle(titleNode.widgets[0]);
+  const tf = textItem(NGUI, title, POPUP_TYPE.title, { maxW: titleBox.w, lines: 1, style: titleStyle }),
     lift = (titleHeight(title) - tf.h) / 2;
   titleNode.pos = toNode(
     { ...titleBox, y: titleCentre == null ? titleBox.y + lift : titleCentre - (tf.mid ?? tf.h / 2), h: tf.h },
@@ -561,7 +562,7 @@ export function popupFrame(
     local,
   );
   Object.assign(titleNode.widgets[0], { text: tf.text, fontSize: tf.fs, w_: titleBox.w, h_: tf.h, pivot: 4 });
-  find(titleNode, "Line").widgets[0].w_ = glyphsOf(tf.text, tf.fs) + SPACE.s;
+  find(titleNode, "Line").widgets[0].w_ = glyphsOf(tf.text, tf.fs, titleStyle) + SPACE.s;
   const closeBtn = find(bg, "Btn_Close"),
     size = POPUP_FRAME.close.size;
   closeBtn.pos = toNode(

@@ -54,7 +54,7 @@ globalThis.toolbarFixture = {
     node: (name, pos, widgets) => ({ name, pos, widgets, children: [] }),
     label: (text, fontSize, color, w_, h_, extra) => ({ text, fontSize, color, w_, h_, ...extra }),
     inkBand: ink,
-    fontSizeFor: (str, fs) => fs,
+    labelStyle: () => null,
     fitText: (...args) => globalThis.toolbarFixture.real?.fitText(...args) ?? fit(...args),
     fitGroup: (values, size, min, width) => {
       const fits = values.map((value) => fit(value, size, min, width)),
@@ -371,7 +371,7 @@ for (const locale of ["en-US", "zh-CN", "zh-TW", "ja-JP", "ko-KR", "th-TH"])
       assert.equal(new Set(lay.segLabels.map((f) => f.fs)).size, 1);
       for (const fit of lay.segLabels) {
         for (const line of fit.text.split("\n")) assert.ok(real.glyphWidth(line, fit.fs) <= lay.segW - 26 + 1e-9);
-        assert.ok(fit.lines * real.fontSizeFor(fit.text, fit.fs) * real.LINE_PITCH <= 96);
+        assert.ok(fit.lines * fit.fs * real.LINE_PITCH <= 96);
       }
     } finally {
       delete fixture.real;

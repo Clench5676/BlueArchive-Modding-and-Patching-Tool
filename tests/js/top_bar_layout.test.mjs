@@ -1,4 +1,4 @@
-// The top bar's vertical alignment (top-bar-layout.js, ngui.js inkShift / fontSizeFor): the numbers, in every
+// The top bar's vertical alignment (top-bar-layout.js, ngui.js inkShift): the numbers, in every
 // shipped language. Run by tests/test_top_bar.py.
 import assert from "node:assert/strict";
 import { test } from "node:test";

@@ -280,13 +280,13 @@ export function refresh() {
 // for the label's outline; the plain line's font size (app.css .loading-progress).
 const PROGRESS_WIDTH = 1000 - 8,
   PLAIN_FONT = 26;
-// The line shortened to its width at a font size (CSS px): a job over mods shortens its names (fitLine), any other
-// line is left to the label's ellipsis.
-function fittedProgress(o, fontSize) {
+// The line shortened to its width at a font size (CSS px) and, for the prefab label, its weight and letter spacing
+// (CSS px): a job over mods shortens its names (fitLine), any other line is left to the label's ellipsis.
+function fittedProgress(o, fontSize, style = null) {
   const text = o.progressText || "";
   if (!o.progressParts) return text;
   try {
-    return fitLine(o.progressParts, (str) => NGUI.textWidth(str, fontSize), PROGRESS_WIDTH);
+    return fitLine(o.progressParts, (str) => NGUI.textWidth(str, fontSize, style), PROGRESS_WIDTH);
   } catch {
     return text;
   }
@@ -366,7 +366,10 @@ async function renderProgress(o) {
   const tree = loadingLabel(o.repeaterTree, style || loadingTree, text, S, ink);
   // a job over mods: its names shortened to the label's width at the label's size
   const label = tree?.widgets?.[0];
-  if (label && o.progressParts) label.text = fittedProgress(o, label.fontSize * S);
+  if (label && o.progressParts) {
+    const style = NGUI.labelStyle(label);
+    label.text = fittedProgress(o, label.fontSize * S, style && { ...style, spacing: style.spacing * S });
+  }
   const line = tree?.inkLine ?? loadingInkLine(o.repeaterTree, S, ink);
   if (line == null) throw new Error("Loading label baseline unavailable");
   const next = document.createElement("div");

@@ -185,18 +185,21 @@ export function importArtwork(ui, layouts) {
     });
     return n;
   };
-  // the box of lines at NGUI's pitch, as drawn (the page font draws Latin larger, see ngui.js fontSizeFor)
-  const lineBox = (text, fs) =>
-    String(text).split("\n").length * (ui.fontSizeFor?.(text, fs) ?? fs) * (ui.LINE_PITCH ?? 1.15);
+  // the box of lines at NGUI's pitch, as drawn
+  const lineBox = (text, fs) => String(text).split("\n").length * fs * (ui.LINE_PITCH ?? 1.15);
   // How far (units, down) a label whose lines sit at the top of its box (pivot 1) has to move for the centre of
   // its ink to be the centre of the box. The lines fill the top of the box at NGUI's pitch; the ink of the
   // script's reference glyph lies NGUI.inkShift off the centre of those lines (one baseline for all text of a
   // language). 0 without NGUI's metrics.
   const inkDrop = (w) => {
     if (typeof ui.inkShift !== "function") return 0;
-    const px = ui.fontSizeFor?.(w.text, w.fontSize) ?? w.fontSize,
+    const px = w.fontSize,
       lines = String(w.text).split("\n").length;
-    return w.h_ / 2 - (lines * px * (ui.LINE_PITCH ?? 1.15)) / 2 + ui.inkShift(w.text, px, { reference: true });
+    return (
+      w.h_ / 2 -
+      (lines * px * (ui.LINE_PITCH ?? 1.15)) / 2 +
+      ui.inkShift(w.text, px, { reference: true, style: ui.labelStyle?.(w) ?? null })
+    );
   };
   // The Import State filter's caption (SortBtn/Btn_Normal/Type_2/Text, 336 wide, 56 down to 70 %): wrapped onto
   // two lines inside the button's body (456 x 116) before it shrinks, never ellipsized. The lines keep clear of

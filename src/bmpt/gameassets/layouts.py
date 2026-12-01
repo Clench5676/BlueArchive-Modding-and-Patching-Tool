@@ -26,6 +26,23 @@ STATE_FIELDS = {
 }
 
 
+def _color(value: dict) -> str:
+    """Format a Unity colour as the "#rrggbb/a.aa" string the web UI reads."""
+    return "#%02x%02x%02x/%.2f" % (
+        round(value["r"] * 255),
+        round(value["g"] * 255),
+        round(value["b"] * 255),
+        value["a"],
+    )
+
+
+def _gradient(tree: dict) -> list[str] | None:
+    """Return a widget's vertical gradient, top colour first, or None when NGUI draws none."""
+    if not tree.get("mApplyGradient"):
+        return None
+    return [_color(tree[key]) for key in ("mGradientTop", "mGradientBottom")]
+
+
 def _widget(obj: ObjectReader, tree: dict, names: dict[str, str], scripts: dict) -> dict:
     script = tree.get("m_Script", {})
     cls = scripts.get(script.get("m_PathID")) if not script.get("m_FileID") else None
@@ -42,17 +59,9 @@ def _widget(obj: ObjectReader, tree: dict, names: dict[str, str], scripts: dict)
             fillAmount=tree.get("mFillAmount"),
             fillCenter=tree.get("mFillCenter"),
         )
-        if tree.get("mApplyGradient"):
-            widget["gradient"] = [
-                "#%02x%02x%02x/%.2f"
-                % (
-                    round(tree[key]["r"] * 255),
-                    round(tree[key]["g"] * 255),
-                    round(tree[key]["b"] * 255),
-                    tree[key]["a"],
-                )
-                for key in ("mGradientTop", "mGradientBottom")
-            ]
+        gradient = _gradient(tree)
+        if gradient:
+            widget["gradient"] = gradient
     if "mTexture" in tree and "mWidth" in tree:
         pointer = tree["mTexture"]
         cab, pid = reference(obj, pointer)
@@ -64,17 +73,17 @@ def _widget(obj: ObjectReader, tree: dict, names: dict[str, str], scripts: dict)
             fontSize=tree.get("mFontSize"),
             overflow=tree.get("mOverflow"),
             alignment=tree.get("mAlignment"),
-            spacingX=tree.get("mSpacingX"),
+            spacingX=tree.get("mFloatSpacingX") if tree.get("mUseFloatSpacing") else tree.get("mSpacingX"),
             effectStyle=tree.get("mEffectStyle"),
         )
+        if tree.get("IsBold"):
+            widget["bold"] = True
+        gradient = _gradient(tree)
+        if gradient:
+            widget["gradient"] = gradient
         effect_color = tree.get("mEffectColor")
         if effect_color:
-            widget["effectColor"] = "#%02x%02x%02x/%.2f" % (
-                round(effect_color["r"] * 255),
-                round(effect_color["g"] * 255),
-                round(effect_color["b"] * 255),
-                effect_color["a"],
-            )
+            widget["effectColor"] = _color(effect_color)
         distance = tree.get("mEffectDistance")
         if distance:
             widget["effectDistance"] = [distance["x"], distance["y"]]
@@ -85,12 +94,7 @@ def _widget(obj: ObjectReader, tree: dict, names: dict[str, str], scripts: dict)
             height=tree["mHeight"],
             pivot=tree.get("mPivot"),
             depth=tree.get("mDepth"),
-            color=(
-                "#%02x%02x%02x/%.2f"
-                % (round(color["r"] * 255), round(color["g"] * 255), round(color["b"] * 255), color["a"])
-                if color
-                else None
-            ),
+            color=_color(color) if color else None,
         )
         anchors = {
             key: [tree[key]["relative"], tree[key]["absolute"]]

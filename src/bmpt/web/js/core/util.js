@@ -12,14 +12,16 @@ export const $ = (id) => document.getElementById(id);
 
 /**
  * The ink width of the widest line of a text.
+ * @param {{weight: number, spacing: number}|null} [style] A prefab label's weight and spacing (NGUI.labelStyle).
  * @returns {number} The width in pixels.
  */
-export const glyphsOf = (str, fs) => NGUI.glyphWidth(str, fs);
+export const glyphsOf = (str, fs, style = null) => NGUI.glyphWidth(str, fs, style);
 /**
  * The advance width of the widest line of a text.
+ * @param {{weight: number, spacing: number}|null} [style] A prefab label's weight and spacing (NGUI.labelStyle).
  * @returns {number} The width in pixels.
  */
-export const advanceOf = (str, fs) => NGUI.textWidth(str, fs);
+export const advanceOf = (str, fs, style = null) => NGUI.textWidth(str, fs, style);
 
 /** Find a node of a prefab tree for editing, warning when it is missing. */
 export function at(tree, path) {

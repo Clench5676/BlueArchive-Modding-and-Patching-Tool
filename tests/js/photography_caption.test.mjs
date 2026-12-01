@@ -70,7 +70,7 @@ for (const locale of LOCALES)
       for (const line of f.text.split("\n"))
         assert.ok(NGUI.glyphWidth(line, f.fs) * S <= TOOLBAR_CAPTION.width + 1e-9, `${JSON.stringify(f.text)} wide`);
       assert.ok(
-        f.lines * NGUI.fontSizeFor(f.text, f.fs) * NGUI.LINE_PITCH * S <= TOOLBAR_CAPTION.height + 1e-9,
+        f.lines * f.fs * NGUI.LINE_PITCH * S <= TOOLBAR_CAPTION.height + 1e-9,
         `${JSON.stringify(f.text)} tall`,
       );
       assert.equal(f.text.replace(/\s/g, ""), captions[fits.indexOf(f)].replace(/\s/g, ""), "every character kept");

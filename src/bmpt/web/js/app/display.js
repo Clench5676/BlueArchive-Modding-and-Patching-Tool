@@ -114,9 +114,11 @@ const setText = (n, text, fsMax, fsMin, w) =>
     w,
   );
 // Options side by side share one size (NGUI.fitGroup): the largest from fsMax at which every text fits w after
-// wrapping. widgets: for each text, the label widgets that show it.
+// wrapping, each measured in the weight and spacing of the labels that show it. widgets: for each text, the label
+// widgets that show it.
 function shareSize(widgets, texts, fsMax, fsMin, w) {
-  const fits = NGUI.fitGroup(texts, fsMax, fsMin, w);
+  const style = widgets.map((shown) => NGUI.sharedStyle(shown));
+  const fits = NGUI.fitGroup(texts, fsMax, fsMin, w, 2, style.some(Boolean) ? { style } : {});
   widgets.forEach((shown, i) =>
     shown.forEach((x) => Object.assign(x, { text: fits[i].text, fontSize: fits[i].fs, w_: Math.max(x.w_ || 0, w) })),
   );
@@ -130,7 +132,8 @@ function frameTree() {
   narrow(popup);
   const title = find(popup, "Base/BG/Label_Title_Locale");
   const tf = setText(title, T("display.title"), TEXT.title.fs, TEXT.title.min, 1100);
-  find(title, "Line").widgets[0].w_ = glyphsOf(tf.text, tf.fs) + 14;
+  const titleStyle = NGUI.labelStyle(title.widgets.find((x) => "text" in x));
+  find(title, "Line").widgets[0].w_ = glyphsOf(tf.text, tf.fs, titleStyle) + 14;
   const tabLabels = [];
   for (const [widget, id, key] of [
     ["FilterWidget/Filter", "filter", "display.tab.filter"],

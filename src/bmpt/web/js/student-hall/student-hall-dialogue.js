@@ -196,10 +196,7 @@ export function prepareBalloon(template, text, rect, { ui = NGUI, lang = "en", b
   const right = sprite.w_ - left - label.w_,
     bottom = sprite.h_ - top - label.h_;
   const fontSize = label.fontSize;
-  const lineHeight = Math.max(
-    label.h_ / Math.max(1, String(label.text).split("\n").length),
-    (ui.fontSizeFor?.(text, fontSize) || fontSize) * 1.15,
-  );
+  const lineHeight = Math.max(label.h_ / Math.max(1, String(label.text).split("\n").length), fontSize * 1.15);
   const measure = ui.glyphWidth;
   const natural = Math.max(
     ...String(text)

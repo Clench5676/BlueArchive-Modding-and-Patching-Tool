@@ -38,7 +38,6 @@ const {
   fitLabels,
   fitRow,
   fitText,
-  fontSizeFor,
   glyphWidth,
   inkBand,
   inkReference,
@@ -138,11 +137,10 @@ test("single-line values shrink independently and stop at their size floor", () 
 
 test("Thai uses system fonts and keeps its size when measured on a Thai or English page", () => {
   document.documentElement.lang = "th-TH";
-  assert.equal(fontSizeFor("ล็อบบี้ความทรงจำ", 40), 40);
-  assert.equal(fontSizeFor("Mod นักเรียน", 40), 40);
-  assert.equal(fontSizeFor("Mod", 40), 44.800000000000004);
   textWidth("ไทย", 40);
-  assert.match(ctx.font, /^500 40px "RHR Latin",/);
+  assert.match(ctx.font, /^500 40px "BMPT Latin",/);
+  textWidth("Mod", 40);
+  assert.match(ctx.font, /^500 40px /, "Latin text is measured at its nominal size");
   for (const student of ["Thonburi", "Sukhumvit Set", "Leelawadee UI", "Tahoma", "Noto Sans Thai"]) {
     assert.ok(ctx.font.includes(`"${student}"`), student);
   }
@@ -183,13 +181,13 @@ test("without Intl.Segmenter Thai runs stay intact", () => {
 
 test("one long word goes below the size range instead of running past its box", () => {
   document.documentElement.lang = "en-US";
-  // "Compatibility" is 7.28 em wide on this mock: 100 wide needs 13 or smaller, below fsMin - 8 (18)
+  // "Compatibility" is 6.5 em wide on this mock: 100 wide needs 15 or smaller, below fsMin - 8 (18)
   const f = fitText("Compatibility", 40, 26, 100, 2);
   assert.equal(f.lines, 1);
   assert.ok(f.fs < 18, `shrunk below the range: ${f.fs}`);
   assert.ok(glyphWidth(f.text, f.fs) <= 100);
   // a word that fits at the range's own floor is unchanged
-  assert.equal(fitText("Compatibility", 40, 26, 140, 2).fs, 18);
+  assert.equal(fitText("Compatibility", 40, 26, 125, 2).fs, 18);
   // a one-line cell still keeps its floor (its caller clips)
   assert.equal(fitText("Compatibility", 40, 26, 100, 1).fs, 26);
   // and where not even half the minimum fits, the floor (18) holds
@@ -201,8 +199,7 @@ const ROW = ["Apply", "Show in Finder", "Check Compatibility", "Update", "Delete
 const fits = (f, widths, maxH = Infinity) =>
   f.every(
     (x, i) =>
-      x.text.split("\n").every((l) => glyphWidth(l, x.fs) <= widths[i] + 1e-9) &&
-      x.lines * fontSizeFor(x.text, x.fs) * LINE_PITCH <= maxH,
+      x.text.split("\n").every((l) => glyphWidth(l, x.fs) <= widths[i] + 1e-9) && x.lines * x.fs * LINE_PITCH <= maxH,
   );
 
 // the narrowest the label gets at fs on one line or on two (broken at a space): what its box has to hold
@@ -245,7 +242,7 @@ test("a group shares one size, the largest at which every label fits after wrapp
 
 test("a long caption wraps at its spaces and a word is never split", () => {
   document.documentElement.lang = "en-US";
-  const [a, b, c] = fitGroup(["Update", "Show in Finder", "Check Compatibility"], 40, 26, 140, 2);
+  const [a, b, c] = fitGroup(["Update", "Show in Finder", "Check Compatibility"], 40, 26, 130, 2);
   assert.equal(a.text, "Update");
   assert.equal(b.lines, 2);
   assert.deepEqual(c.text.split("\n"), ["Check", "Compatibility"]);

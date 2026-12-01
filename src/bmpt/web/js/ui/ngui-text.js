@@ -1,32 +1,24 @@
 // NGUI text: measuring text in the page font, breaking it into lines by the CJK and Thai rules, and fitting labels
 // and groups of labels into their boxes; also the ink band titles are centred on.
+import { languageWeight } from "./page-font.js";
 
-// measured for the page font (Resource Han Rounded): ascent 1.16, descent 0.29, CJK ink 0.84 above to 0.09 below the
-// baseline, so in a 1.15 line box the ink centre is 0.06 em low
-export const GLYPH_LIFT = 0.06;
-// Latin glyphs of this font are small next to its CJK glyphs and read low (lowercase mass sits on the baseline):
-// text without CJK or Thai is drawn 12 % larger and lifted a little more. Measuring goes through textWidth, so
-// layout agrees.
-export const LATIN_SCALE = 1.12,
-  LATIN_LIFT = 0.085;
-// CJK here: Han, kana, CJK punctuation and full-width forms, and Hangul (syllables, jamo, compatibility jamo).
-// Thai uses system fonts too, so the RHR Latin size and baseline adjustment do not apply.
-export const isLatin = (str) =>
-  !/[\u0e00-\u0e7f\u2e80-\u9fff\u3000-\u303f\uff00-\uffef\u3040-\u30ff\uac00-\ud7af\u1100-\u11ff\u3130-\u318f]/.test(
-    str,
-  );
-/**
- * The font size to draw a text at: Latin-only text is drawn larger than the nominal size, so it matches CJK
- * text.
- * @returns {number} The size to draw with.
- */
-export const fontSizeFor = (str, fs) => fs * (isLatin(str) ? LATIN_SCALE : 1);
+// the page font's metrics, lifts and script test (page-font.js), part of the text API
+export { FONT_ASCENT, FONT_DESCENT, GLYPH_LIFT, LATIN_LIFT, isLatin } from "./page-font.js";
 export const measureCtx = document.createElement("canvas").getContext("2d");
 // the font stack text in a language draws with (app.css --font): the UI language's (the html lang), or another one's
 // for text tagged with its own lang (fitText's lang); read from a probe element once per language
 const stacks = new Map();
 let measureLang = null; // the language fitText measures in, when not the page's
+// the weight and letter spacing a prefab label draws with (labelStyle), while fitLabel or fitLabels measures it
+let measureStyle = null;
 const textLang = () => measureLang || document.documentElement.lang || "";
+/**
+ * The weight text draws with when it is not bold (app.css --w): the language's, the one being measured in or the
+ * page's.
+ * @param {string|null} [lang] The text's language when it is not the page's.
+ * @returns {number} The CSS font weight.
+ */
+export const normalWeight = (lang = null) => languageWeight(lang || textLang());
 export function fontStack() {
   const lang = textLang();
   if (stacks.has(lang)) return stacks.get(lang);
@@ -41,33 +33,72 @@ export function fontStack() {
     /* no page to read it from */
   }
   if (stack) stacks.set(lang, stack); // not before the style sheet is in
-  return stack || "RHR, sans-serif";
+  return stack || '"BMPT Latin", "BMPT SC", sans-serif';
 }
+/**
+ * The weight and letter spacing a label widget draws with, as text measurement takes them.
+ * @typedef {{weight: number, spacing: number}} LabelStyle
+ */
+
+/**
+ * How a prefab label's text is drawn beyond its size: bold (the Bold member of the font pair) and NGUI's spacingX,
+ * which NGUI adds after every character, in NGUI units.
+ * @param {{bold?: boolean, spacingX?: number}} widget The label widget.
+ * @returns {LabelStyle|null} The style, or null when the label draws in the plain weight with no spacing.
+ */
+export function labelStyle(widget) {
+  const spacing = Number(widget?.spacingX) || 0;
+  return widget?.bold || spacing ? { weight: widget.bold ? 700 : normalWeight(widget.lang), spacing } : null;
+}
+
+/**
+ * The style to measure a text with that several label widgets show (a tab's on and off labels): the widest of
+ * their weights and spacings, so the text fits in every one of them.
+ * @param {object[]} widgets The label widgets.
+ * @returns {LabelStyle|null} The style, or null when every label draws plain.
+ */
+export function sharedStyle(widgets) {
+  const styles = widgets.map(labelStyle).filter(Boolean);
+  if (!styles.length) return null;
+  return {
+    weight: Math.max(...styles.map((s) => s.weight)),
+    spacing: Math.max(...styles.map((s) => s.spacing)),
+  };
+}
+
+const graphemes =
+  typeof Intl !== "undefined" && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
+// the characters letter spacing is added after: user-perceived characters, as CSS letter-spacing counts them
+const characterCount = (line) => (graphemes ? [...graphemes.segment(line)].length : [...line].length);
+
 /**
  * Measure the widest line of a text in the page font.
  * @param {string} str The text; lines are split at newlines.
- * @param {number} fs The nominal font size, as given to fontSizeFor.
+ * @param {number} fs The font size.
+ * @param {LabelStyle|null} [style] The label's weight and letter spacing; plain text without it.
  * @returns {number} The width of the widest line in pixels.
  */
-export function textWidth(str, fs) {
-  measureCtx.font = `500 ${fontSizeFor(str, fs)}px ${fontStack()}`;
+export function textWidth(str, fs, style = measureStyle) {
+  measureCtx.font = `${style?.weight ?? normalWeight()} ${fs}px ${fontStack()}`;
+  const spacing = style?.spacing || 0;
   return Math.max(
     ...String(str)
       .split("\n")
-      .map((l) => measureCtx.measureText(l).width),
+      .map((l) => measureCtx.measureText(l).width + (spacing ? spacing * characterCount(l) : 0)),
   );
 }
 
 /**
  * The ink width of the widest line of a text. A closing full-width bracket or corner bracket is mostly blank on
  * the right.
+ * @param {LabelStyle|null} [style] The label's weight and letter spacing; plain text without it.
  * @returns {number} The width in pixels.
  */
-export const glyphWidth = (str, fs) =>
+export const glyphWidth = (str, fs, style = measureStyle) =>
   Math.max(
     ...String(str)
       .split("\n")
-      .map((l) => textWidth(l, fs) - (/[\uff09\u300d]$/.test(l) ? fs * 0.45 : 0)),
+      .map((l) => textWidth(l, fs, style) - (/[\uff09\u300d]$/.test(l) ? fs * 0.45 : 0)),
   );
 // Text breaks go at separators (the full-width comma and enumeration comma, ", ", " - ", spaces, after an
 // asterisk, before brackets) first, then between CJK or Thai words; the CJK line-breaking rules hold (NO_START,
@@ -150,16 +181,20 @@ function breakLines(tokens, fs, maxW) {
  * @param {number} fsMin The smallest font size before wrapping.
  * @param {string|null} [lang] The text's language when it is not the page's; it is drawn in that language's
  *     fonts (app.css).
+ * @param {LabelStyle|null} [style] The label's weight and letter spacing (labelStyle); plain text without it.
  * @returns {{text: string, fs: number, lines: number, overflow?: boolean}} The text with its line breaks, the
  *     size and the number of lines.
  */
-export function fitText(str, fsMax, fsMin, maxW, maxLines = 2, lang = null) {
-  const outer = measureLang;
+export function fitText(str, fsMax, fsMin, maxW, maxLines = 2, lang = null, style = null) {
+  const outer = measureLang,
+    outerStyle = measureStyle;
   measureLang = lang || outer;
+  measureStyle = style || outerStyle;
   try {
     return fitLines(String(str ?? ""), fsMax, fsMin, maxW, maxLines);
   } finally {
     measureLang = outer;
+    measureStyle = outerStyle;
   }
 }
 // the narrowest width that still gives the same number of lines (no lone character on the last line)
@@ -258,14 +293,16 @@ const sizeFloor = (fsMin) => Math.max(8, Math.floor(fsMin * 0.4));
  * @param {string[]} strs
  * @param {number|number[]} maxW The width of the box, or one per label.
  * @param {number} [maxLines=2] The most lines per label.
- * @param {{lang?: string|string[]|null, maxH?: number}} [options] One language for every label or a list with
- *     each label's own (null: the page's), and the height of the box.
+ * @param {{lang?: string|string[]|null, maxH?: number, style?: (LabelStyle|null)[]}} [options] One language
+ *     for every label or a list with each label's own (null: the page's), the height of the box, and each
+ *     label's weight and letter spacing (labelStyle; plain text without it).
  * @returns {{text: string, fs: number, lines: number, overflow?: boolean}[]} One result per label, in order,
  *     with the same fs; overflow is true on each when not even the smallest size fits (the caller shortens the
  *     text or enlarges the box).
  */
-export function fitGroup(strs, fsMax, fsMin, maxW, maxLines = 2, { lang = null, maxH = Infinity } = {}) {
-  const outer = measureLang;
+export function fitGroup(strs, fsMax, fsMin, maxW, maxLines = 2, { lang = null, maxH = Infinity, style = null } = {}) {
+  const outer = measureLang,
+    outerStyle = measureStyle;
   // lang: one language for every label, or a list with each label's own (null: the page's), as the Language row has
   const perLabel = Array.isArray(lang);
   measureLang = perLabel ? outer : lang || outer;
@@ -274,18 +311,21 @@ export function fitGroup(strs, fsMax, fsMin, maxW, maxLines = 2, { lang = null, 
       widths = labels.map((_, i) => (Array.isArray(maxW) ? maxW[i] : maxW));
     const floor = sizeFloor(fsMin);
     const wrap = (i, fs, lines) => {
-      if (!perLabel) return wrapAt(labels[i], fs, widths[i], lines);
-      measureLang = lang[i] || outer;
+      if (!perLabel && !style) return wrapAt(labels[i], fs, widths[i], lines);
+      const groupLang = measureLang;
+      if (perLabel) measureLang = lang[i] || outer;
+      measureStyle = style?.[i] || outerStyle;
       try {
         return wrapAt(labels[i], fs, widths[i], lines);
       } finally {
-        measureLang = outer;
+        measureLang = groupLang;
+        measureStyle = outerStyle;
       }
     };
     const solve = (lines) => {
       for (let fs = fsMax; fs >= floor; fs -= 2) {
         const rows = labels.map((_, i) => wrap(i, fs, lines));
-        if (rows.every((r, i) => r && r.length * fontSizeFor(labels[i], fs) * LINE_PITCH <= maxH)) {
+        if (rows.every((r, i) => r && r.length * fs * LINE_PITCH <= maxH)) {
           return rows.map((r) => ({ text: r.join("\n"), fs, lines: r.length }));
         }
       }
@@ -334,9 +374,7 @@ function layoutOptions(str, fs, maxLines, maxH) {
     }
     if (best && best.width < options[0].width) options.push(best);
   }
-  return options
-    .filter((o) => o.lines.length * fontSizeFor(str, fs) * LINE_PITCH <= maxH)
-    .sort((x, y) => x.width - y.width);
+  return options.filter((o) => o.lines.length * fs * LINE_PITCH <= maxH).sort((x, y) => x.width - y.width);
 }
 
 /**
@@ -410,13 +448,14 @@ export function inkReference(str) {
  * line's top and the last line's bottom. It is measured with the font stack the text draws with, so it works on
  * a tree that is not in the document yet (computed style is empty there).
  * @param {number} px The font size in CSS pixels.
- * @param {{reference?: boolean}} [options] reference: measure the script's reference glyph (inkReference)
- *     instead of these letters, giving one baseline for every title of a language.
+ * @param {{reference?: boolean, style?: LabelStyle|null}} [options] reference: measure the script's reference
+ *     glyph (inkReference) instead of these letters, giving one baseline for every title of a language; style:
+ *     the label's weight (labelStyle), the plain weight without it.
  * @returns {number} The shift in CSS pixels, down.
  */
-export function inkShift(str, px, { reference = false } = {}) {
+export function inkShift(str, px, { reference = false, style = null } = {}) {
   const lines = String(str).split("\n");
-  measureCtx.font = `500 ${px}px ${fontStack()}`;
+  measureCtx.font = `${style?.weight ?? normalWeight()} ${px}px ${fontStack()}`;
   const glyph = reference ? inkReference(str) : null;
   const first = measureCtx.measureText(glyph ?? lines[0]),
     last = measureCtx.measureText(glyph ?? lines.at(-1));
@@ -436,16 +475,17 @@ export function inkShift(str, px, { reference = false } = {}) {
  * It is the extent the eye sees (first line's ascent to last line's descent, lines at NGUI's 1.15 pitch,
  * centred as inkShift describes); without font metrics, the em box of the lines.
  * @param {number} px The font size in CSS pixels.
+ * @param {LabelStyle|null} [style] The label's weight (labelStyle); the plain weight without it.
  * @returns {{top: number, bottom: number}} The offsets in CSS pixels, down from the centre.
  */
-export function inkBand(str, px) {
+export function inkBand(str, px, style = null) {
   const lines = String(str).split("\n");
-  measureCtx.font = `500 ${px}px ${fontStack()}`;
+  measureCtx.font = `${style?.weight ?? normalWeight()} ${px}px ${fontStack()}`;
   const ascent = measureCtx.measureText(lines[0]).actualBoundingBoxAscent;
   const descent = measureCtx.measureText(lines.at(-1)).actualBoundingBoxDescent;
   const span = (lines.length - 1) * px * 1.15;
   if (![ascent, descent].every(Number.isFinite)) return { top: -(px + span) / 2, bottom: (px + span) / 2 };
-  const centre = -inkShift(str, px),
+  const centre = -inkShift(str, px, { style }),
     half = (ascent + descent + span) / 2;
   return { top: centre - half, bottom: centre + half };
 }
@@ -461,8 +501,10 @@ export function inkBand(str, px) {
  */
 export function fitLabels(widgets, strs, fsMax, fsMin, maxW, maxLines = 2, opts = {}) {
   // each widget's own language, as the Language row's options have
+  const styles = widgets.map(labelStyle);
   const fits = fitGroup(strs, fsMax, fsMin, maxW, maxLines, {
     lang: widgets.some((w) => w.lang) ? widgets.map((w) => w.lang) : null,
+    ...(styles.some(Boolean) ? { style: styles } : {}),
     ...opts,
   });
   widgets.forEach((widget, i) =>
@@ -479,7 +521,7 @@ export function fitLabels(widgets, strs, fsMax, fsMin, maxW, maxLines = 2, opts 
  * @returns {{text: string, fs: number, lines: number}} The fit, as fitText gives it.
  */
 export function fitLabel(widget, str, fsMax, fsMin, maxW, maxLines = 2) {
-  const f = fitText(str, fsMax, fsMin, maxW, maxLines, widget.lang);
+  const f = fitText(str, fsMax, fsMin, maxW, maxLines, widget.lang, labelStyle(widget));
   Object.assign(widget, { text: f.text, fontSize: f.fs, w_: Math.max(widget.w_ || 0, maxW) });
   return f;
 }

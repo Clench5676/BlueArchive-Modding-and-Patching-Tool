@@ -267,10 +267,7 @@ for (const locale of LOCALES)
       assert.ok(!f.overflow, `${locale}: ${caption}`);
       for (const line of f.text.split("\n"))
         assert.ok(NGUI.glyphWidth(line, f.fs) <= widths[0] + 1e-9, `${locale}: ${line}`);
-      assert.ok(
-        f.lines * NGUI.fontSizeFor(f.text, f.fs) * NGUI.LINE_PITCH <= heights[0] + 1e-9,
-        `${locale}: ${caption} is too tall`,
-      );
+      assert.ok(f.lines * f.fs * NGUI.LINE_PITCH <= heights[0] + 1e-9, `${locale}: ${caption} is too tall`);
       assert.equal(f.text.replace(/\s/g, ""), caption.replace(/\s/g, ""), "every character kept");
     }
   });

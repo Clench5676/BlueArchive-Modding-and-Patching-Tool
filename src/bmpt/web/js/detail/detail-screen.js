@@ -346,6 +346,8 @@ function screenTree() {
     48,
     42,
     160,
+    2,
+    NGUI.labelStyle(at(t, `${INFO}/Weapon/WeaponType/Label_WeaponType`).widgets?.[0]),
   );
   text(t, `${INFO}/Weapon/WeaponType/Label_WeaponType`, boxTitle.text, {
     fontSize: boxTitle.fs,
@@ -404,7 +406,15 @@ function screenTree() {
   let bodies = 0,
     labels = 0;
   // the cyan body is 205 wide, slanted
-  const add = fitIn(T(isSpecial(v) && tab === "memorialLobby" ? "special.add" : `row.add.${tab}`), 52, 30, 160, 3);
+  const addLabel = at(t, `${INFO}/Weapon/Btn_Up_Wrapper/Btn_Up`).children.find((k) => k.name === "Label_Locale");
+  const add = fitIn(
+    T(isSpecial(v) && tab === "memorialLobby" ? "special.add" : `row.add.${tab}`),
+    52,
+    30,
+    160,
+    3,
+    NGUI.labelStyle(addLabel?.widgets?.[0]),
+  );
   for (const k of at(t, `${INFO}/Weapon/Btn_Up_Wrapper/Btn_Up`).children) {
     if (k.name === "BG (1)") {
       resizeButton(k);
@@ -429,7 +439,7 @@ function screenTree() {
   const boxLabel = find(box, "Label_WeaponType");
   // the box's visible body, as row 3's, has its centre at mid-height 1.5 units left of the span's middle; the label is
   // centred there
-  const row4 = fitIn(T(`row.four.${tab}`), 48, 42, 200);
+  const row4 = fitIn(T(`row.four.${tab}`), 48, 42, 200, 2, NGUI.labelStyle(boxLabel.widgets[0]));
   Object.assign(boxLabel.widgets[0], { text: row4.text, fontSize: row4.fs, w_: 240, h_: 60 * row4.lines });
   boxLabel.pos = [(87.5 + BOX_RIGHT) / 2 - 183.7 - 1.5, -2];
   at(t, `${INFO}/Equip`).children.push(box);

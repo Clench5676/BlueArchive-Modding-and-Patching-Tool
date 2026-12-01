@@ -88,11 +88,19 @@ const { find, node, label, fitText } = NGUI;
  * @param {object} [options]
  * @param {number} [options.left] The left edge in units.
  * @param {number} [options.right] The right edge in units.
+ * @param {NguiNode|null} [options.collection] UICharacterCollection's layout, whose title and sort labels set the
+ *     weight and spacing their captions are measured in; plain text without it.
  * @returns {object|null} The fit, as toolbarFit gives it.
  */
-export function toolbarLayout(view, { title = T("studentList.title"), left = -1270, right = 1412 } = {}) {
+export function toolbarLayout(
+  view,
+  { title = T("studentList.title"), left = -1270, right = 1412, collection = null } = {},
+) {
+  const style = (path) => (collection ? NGUI.labelStyle(find(collection, path)?.widgets?.[0]) : null);
   return toolbarFit({
     title,
+    titleStyle: style("SeletControl/TopMenu/Menubar/Label_Locale_Title"),
+    sortStyle: style("SeletControl/TopMenu/SortBtn/Btn_Normal/Type_2/Text"),
     left,
     right,
     filters: [
@@ -120,11 +128,26 @@ export function toolbarLayout(view, { title = T("studentList.title"), left = -12
  * @param {number} [options.icons] How many icon toggles stand before search (a list popup's).
  * @param {boolean} [options.spread] The checkbox and the filters from the left edge, the tools at the right (a
  *     list popup's).
+ * @param {{weight: number, spacing: number}|null} [options.titleStyle] The title label's weight and spacing
+ *     (NGUI.labelStyle).
+ * @param {{weight: number, spacing: number}|null} [options.sortStyle] The sort caption's weight and spacing.
  * @returns {object|null} The fit: sizes (segW, sortW, cbW, titleFs), the centres of the order, sort and search
  *     buttons, the right edge of each filter (seg1, seg2), the checkbox's left, `filters` ({right, labels} per
  *     filter), the boxes and `fits`; null when no step fits.
  */
-export function toolbarFit({ title = "", left, right, filters, sorts, sortAt = 0, check, icons = 0, spread = false }) {
+export function toolbarFit({
+  title = "",
+  left,
+  right,
+  filters,
+  sorts,
+  sortAt = 0,
+  check,
+  icons = 0,
+  spread = false,
+  titleStyle = null,
+  sortStyle = null,
+}) {
   // the last three steps only a list popup's narrower list reaches (the L class)
   const steps = [
     [230, 44, 56, 40, 62],
@@ -139,13 +162,13 @@ export function toolbarFit({ title = "", left, right, filters, sorts, sortAt = 0
   ];
   for (const [segW, segFs, sortFs, cbFs, titleFs] of steps) {
     // after the title and SPACE.l; from the left edge itself without one (a list popup's toolbar)
-    const titleEnd = title ? left + advanceOf(title, titleFs) + SPACE.l : left;
+    const titleEnd = title ? left + advanceOf(title, titleFs, titleStyle) + SPACE.l : left;
     // the segments of every filter share one size
     const segLabels = NGUI.fitGroup(filters.flat(), segFs, 22, segW - 26, 2, { maxH: 96 });
     // the sort button is as wide as its longest key, so choosing another one moves nothing
-    const sortTexts = sorts.map((text) => fitText(text, sortFs, 28, 420));
+    const sortTexts = sorts.map((text) => fitText(text, sortFs, 28, 420, 2, null, sortStyle));
     const sortText = sortTexts[Math.max(0, sortAt)];
-    const sortW = Math.max(300, ...sortTexts.map((s) => glyphsOf(s.text, s.fs) + 170));
+    const sortW = Math.max(300, ...sortTexts.map((s) => glyphsOf(s.text, s.fs, sortStyle) + 170));
     // no checkbox (check null: a list popup's toolbar without one): no room kept for it
     const cbText = check == null ? null : fitText(check, cbFs, 24, 400);
     const cbW = cbText ? 131 + glyphsOf(cbText.text, cbText.fs) + 46 : 0;
@@ -218,7 +241,7 @@ export const EMPTY_LIST = { label: -589, picture: { y: -318, size: 943, inkTop: 
 export function emptyListY(centre, label) {
   const { picture } = EMPTY_LIST;
   const pictureTop = picture.y + picture.size / 2 - picture.inkTop * picture.size;
-  const ink = NGUI.inkBand(label.text, NGUI.fontSizeFor(label.text, label.fontSize) * S);
+  const ink = NGUI.inkBand(label.text, label.fontSize * S, NGUI.labelStyle(label));
   // the message's box centre (px, down) that puts the block's centre on the paper's; the picture's ink reaches up to
   // `pictureTop`, which is (pictureTop - label) units above the message's centre
   const at = emptyBlock(-centre * S, { top: -(pictureTop - EMPTY_LIST.label) * S, bottom: ink.bottom });
@@ -291,7 +314,7 @@ export function toolbarTree(
   checkbox,
   view,
   searching,
-  lay = toolbarLayout(view),
+  lay = toolbarLayout(view, { collection }),
   state = studentListToolbarState(view),
 ) {
   const menu = clone(find(collection, "SeletControl/TopMenu"));

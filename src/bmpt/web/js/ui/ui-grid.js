@@ -159,23 +159,23 @@ export function stack(items, { x = 0, y = 0, w = null, h = null, gap = 0, align 
  * Make a text item for a row or a stack: its fitted text and size, its box (the label's lines at NGUI's pitch,
  * drawn from the box's top), its ink (the band its glyphs cover) and mid (the centre of its script's reference
  * glyph, what centres it: the rule badges follow).
- * @param {object} ui NGUI's measures: fitText, glyphWidth, fontSizeFor, inkBand, inkShift and LINE_PITCH.
+ * @param {object} ui NGUI's measures: fitText, glyphWidth, inkBand, inkShift and LINE_PITCH.
  * @param {{fs: number, min: number}} type
- * @param {{maxW?: number, lines?: number}} [options] The width the text may take and the most lines it may wrap
- *     to.
+ * @param {{maxW?: number, lines?: number, style?: object|null}} [options] The width the text may take, the most
+ *     lines it may wrap to, and the weight and spacing of the label that shows it (NGUI.labelStyle).
  * @returns {{text: string, fs: number, px: number, w: number, h: number, ink: number[]|null, mid: number|null,
  *     lines: number}} The item.
  */
-export function textItem(ui, text, type, { maxW = Infinity, lines = 1 } = {}) {
-  const fit = ui.fitText(String(text ?? ""), type.fs, type.min, maxW, lines);
+export function textItem(ui, text, type, { maxW = Infinity, lines = 1, style = null } = {}) {
+  const fit = ui.fitText(String(text ?? ""), type.fs, type.min, maxW, lines, null, style);
   const rows = String(fit.text).split("\n");
-  const px = ui.fontSizeFor?.(fit.text, fit.fs) ?? fit.fs;
+  const px = fit.fs;
   const h = rows.length * px * (ui.LINE_PITCH ?? 1.15);
-  const w = Math.min(maxW, Math.max(0, ...rows.map((line) => ui.glyphWidth(line, fit.fs))));
+  const w = Math.min(maxW, Math.max(0, ...rows.map((line) => ui.glyphWidth(line, fit.fs, style))));
   // inkBand and inkShift measure from the centre of the lines' box (down)
-  const band = typeof ui.inkBand === "function" ? ui.inkBand(fit.text, px) : null;
+  const band = typeof ui.inkBand === "function" ? ui.inkBand(fit.text, px, style) : null;
   const ink = band ? [h / 2 + band.top, h / 2 + band.bottom] : null;
-  const mid = typeof ui.inkShift === "function" ? h / 2 - ui.inkShift(fit.text, px, { reference: true }) : null;
+  const mid = typeof ui.inkShift === "function" ? h / 2 - ui.inkShift(fit.text, px, { reference: true, style }) : null;
   return { text: fit.text, fs: fit.fs, px, w, h, ink, mid, lines: rows.length };
 }
 

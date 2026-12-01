@@ -377,7 +377,7 @@ export function portraitPickerLayout(view, searching) {
   const width = (PORTRAIT_FRAME.width - 2 * SPACE.xl) * S,
     left = 960 - width / 2,
     gap = SPACE.l * S,
-    lay = toolbarLayout(view, { title: "" });
+    lay = toolbarLayout(view, { title: "", collection: assets?.collection });
   const scale = Math.min(1660 / 2840, width / (1412 - lay.cbLeft + SPACE.l));
   const headerBottom = frameTop(PORTRAIT_FRAME.height) + HEADER_H * S;
   const head = layoutStack([{ w: width, h: 140 * scale }, ...(searching ? [{ w: width, h: 60 }] : [])], {
@@ -1146,7 +1146,7 @@ export async function studentListToolbar(
   { x = 115, y = 206, width = 1685, scale: k = 1 } = {},
 ) {
   await ready();
-  const lay = toolbarLayout(view, { title: "" }),
+  const lay = toolbarLayout(view, { title: "", collection: assets?.collection }),
     tree = toolbarTree(assets.collection, assets.checkbox, view, searching, lay);
   tree.pos = [0, 0];
   tree.children = tree.children.filter((n) =>

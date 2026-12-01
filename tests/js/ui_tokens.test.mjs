@@ -364,10 +364,7 @@ for (const locale of locales)
         assert.ok(f.lines <= lines, `${what}: ${captions[i]} on ${f.lines} lines`);
         for (const line of f.text.split("\n"))
           assert.ok(NGUI.glyphWidth(line, f.fs) <= w + 1e-9, `${what}: ${JSON.stringify(line)} wider than ${w}`);
-        assert.ok(
-          f.lines * NGUI.fontSizeFor(f.text, f.fs) * NGUI.LINE_PITCH <= h + 1e-9,
-          `${what}: ${JSON.stringify(f.text)} taller than ${h}`,
-        );
+        assert.ok(f.lines * f.fs * NGUI.LINE_PITCH <= h + 1e-9, `${what}: ${JSON.stringify(f.text)} taller than ${h}`);
         assert.equal(f.text.replace(/\s/g, ""), captions[i].replace(/\s/g, ""), `${what}: every character kept`);
       });
       const size = fits[0].fs;
@@ -472,6 +469,7 @@ const modalLayoutFor = (web) => {
     "SPACE",
     "BUTTON",
     "layoutStack",
+    "assets",
     `${source
       .slice(source.indexOf("export const modalContentBottom"), source.indexOf("export function buttonBox("))
       .replaceAll(
@@ -487,6 +485,7 @@ const modalLayoutFor = (web) => {
     Tokens.SPACE,
     Tokens.CONTROL.buttonXS,
     layoutStack,
+    undefined, // the module's prefab layouts, not loaded here
   );
 };
 for (const locale of ["en-US", "th-TH", "zh-CN", "zh-TW", "ja-JP", "ko-KR"])
@@ -607,7 +606,7 @@ for (const locale of ["en-US", "th-TH", "zh-CN", "zh-TW", "ja-JP", "ko-KR"])
           fit.fs >= caption.fsMin && fit.fs <= caption.fs && !fit.overflow,
           `${locale} ${keys.join("/")} needs ${fit.fs}`,
         );
-        assert.ok(fit.lines * NGUI.fontSizeFor(fit.text, fit.fs) * NGUI.LINE_PITCH <= caption.h);
+        assert.ok(fit.lines * fit.fs * NGUI.LINE_PITCH <= caption.h);
         assert.equal(fit.text.replace(/\s/g, ""), captions[i].replace(/\s/g, ""));
         for (const line of fit.text.split("\n")) assert.ok(NGUI.glyphWidth(line, fit.fs) <= room);
       }
@@ -844,7 +843,7 @@ for (const locale of ["en-US", "th-TH", "zh-CN", "zh-TW", "ja-JP", "ko-KR"])
           );
         else assert.ok(f.fs >= floor && f.fs <= B.fs, `${locale} ${keys.join("/")} needs ${f.fs}`);
         assert.ok(!f.overflow);
-        assert.ok(f.lines * NGUI.fontSizeFor(f.text, f.fs) * NGUI.LINE_PITCH <= bodyH - B.boxInsetH);
+        assert.ok(f.lines * f.fs * NGUI.LINE_PITCH <= bodyH - B.boxInsetH);
         for (const line of f.text.split("\n"))
           assert.ok(NGUI.glyphWidth(line, f.fs) <= Math.max(B.minW, width / S) - B.fitInset);
         assert.equal(f.text.replace(/\s/g, ""), captions[i].replace(/\s/g, ""));

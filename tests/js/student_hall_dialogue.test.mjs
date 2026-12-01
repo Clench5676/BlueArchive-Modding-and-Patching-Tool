@@ -738,7 +738,7 @@ test("zero volume during voice download cancels late sound and retains one bound
 });
 
 test("native body geometry mirrors around the tail while all line boxes remain vertically centred", () => {
-  const ui = { find, glyphWidth: (text, size) => [...text].length * size, fontSizeFor: (_, size) => size };
+  const ui = { find, glyphWidth: (text, size) => [...text].length * size };
   for (const text of ["One", "First\nSecond", "First\nSecond\nThird\nFourth"]) {
     const normal = prepareBalloon(template(), text, { x: 500, y: 100, width: 100, height: 800 }, { ui });
     const flipped = prepareBalloon(template(), text, { x: 1650, y: 100, width: 200, height: 800 }, { ui });
