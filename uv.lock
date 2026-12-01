@@ -53,7 +53,7 @@ wheels = [
 
 [[package]]
 name = "blue-archive-modding-and-patching-tool"
-version = "0.8.1rc1"
+version = "0.8.1rc2"
 source = { editable = "." }
 dependencies = [
     { name = "numpy" },
