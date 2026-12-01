@@ -327,7 +327,8 @@ function homeControl(name, caption, x, width, enabled = true, y = 145, fit = nul
         maxH: CONTROL.buttonXS.h - XS_BUTTON.boxInsetH,
       })[0];
     const label = NGUI.find(tree, "Label_SpineCount");
-    label.pos = [0, 0];
+    // Bg carries a drop shadow under its body: keep the prefab's lift so the caption centres on the body
+    label.pos = [0, label.pos?.[1] ?? 0];
     label.scale = [1, 1];
     text(tree, "Label_SpineCount", fitted.text, {
       w_: width / S - XS_BUTTON.boxInsetW,
