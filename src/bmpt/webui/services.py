@@ -303,7 +303,7 @@ class Services(JobsMixin, WindowMixin, AssetsMixin):
         self.window: Any = None  # the pywebview window, when there is one (see native.py)
         self.update_info: Any = None  # the last update check's result
         self.update_file: tuple[Path, str, str] | None = (
-            None  # verified path, MD5 and release version, for this session
+            None  # verified build or staged app, its digest and release version, for this session
         )
         self.update_installing = False
         self._pending_update: tuple[Callable[[], None], Future] | None = None

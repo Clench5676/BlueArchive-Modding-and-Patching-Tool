@@ -4,6 +4,11 @@ Releases are tagged with the bare version (e.g. ``0.1.0-alpha``) and carry the p
 per build (``<hash>  <file name>``), and the App's short release notes as ``release-notes.md``. An update downloads the
 build for this platform, checks its MD5, and swaps it in after the app quits: a small script waits for the process to
 end, replaces the program and starts it again.
+
+A macOS release may also carry ``<build name>.delta`` (``delta.py``), listed in the build's ``.md5`` file, which turns
+the previous release's app into this one. When such deltas lead from the running version to the new one, the update
+downloads them instead of the disk image and builds the new app beside the installed one; if that fails in any way, it
+downloads the disk image.
 """
 
 from __future__ import annotations
@@ -16,6 +21,7 @@ import platform
 import plistlib
 import re
 import shlex
+import stat
 import subprocess
 import sys
 import sysconfig
@@ -25,9 +31,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
+from . import delta
 from ..core import devmode
 from ..core.errors import ServiceError
-from bmpt.engine import get_version_info
+from bmpt.engine import get_version_info, is_safe_file_name
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +46,7 @@ CHUNK = 1 << 16
 NOTES_ASSET = "release-notes.md"
 NOTES_LIMIT = 256 * 1024  # bytes; a larger notes asset is ignored
 NOTES_TIMEOUT = 5.0  # seconds
+DELTA_SHARE = 0.6  # deltas that together are larger than this share of the full build are not worth applying
 
 _SEMVER = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$")
 
@@ -106,12 +114,23 @@ class Asset:
 
 
 @dataclass
+class DeltaStep:
+    """One release's delta: the version it starts from, the version it makes, the file and its ``.md5`` file."""
+
+    base: str
+    version: str
+    asset: Asset
+    checksum: Asset
+
+
+@dataclass
 class UpdateInfo:
     """A newer release: its version (without ``v``), this build's version, its release page and notes.
 
     ``asset`` and ``checksum`` are this platform's build and its ``.md5`` file, None when the release has none;
     ``installable`` says whether this build can download and swap it in by itself. ``notes`` starts as the release
-    body; ``notes_asset`` is the release's short notes file, which ``check`` reads in its place.
+    body; ``notes_asset`` is the release's short notes file, which ``check`` reads in its place. ``deltas`` lead from
+    this build to the release, oldest first; empty when the full build is to be downloaded.
     """
 
     version: str
@@ -123,6 +142,14 @@ class UpdateInfo:
     installable: bool = field(default=False)
     notes: str = ""
     notes_asset: Asset | None = None
+    deltas: list[DeltaStep] = field(default_factory=list)
+
+    @property
+    def download_size(self) -> int:
+        """The bytes to download: the deltas when there are any, else the full build (0 when unknown)."""
+        if self.deltas:
+            return sum(step.asset.size for step in self.deltas)
+        return self.asset.size if self.asset else 0
 
     def to_json(self) -> dict:
         """Return the update for the front end; of the downloads, only the build's name and size."""
@@ -148,10 +175,11 @@ def platform_suffix() -> str | None:
     return None
 
 
-def pick_assets(assets: list[dict], suffix: str | None, version: str) -> tuple[Asset | None, Asset | None]:
-    """Pick the GUI build for this platform and its ``.md5`` file from a release's assets.
+def pick_assets(assets: list[dict], suffix: str | None, version: str) -> tuple[Asset | None, ...]:
+    """Pick the GUI build for this platform, its ``.md5`` file and its delta from a release's assets.
 
-    The CLI builds, named ``...-cli-...``, are skipped; of several builds the first by name is taken.
+    The CLI builds, named ``...-cli-...``, are skipped; of several builds the first by name is taken. Only disk
+    images have a delta, named like the build with ``.delta`` for ``.dmg``.
 
     Args:
         assets: The release's ``assets`` from GitHub's API.
@@ -159,16 +187,61 @@ def pick_assets(assets: list[dict], suffix: str | None, version: str) -> tuple[A
         version: The release's version, without ``v``; a build's name ends in ``-<version><suffix>``.
 
     Returns:
-        ``(build, checksum)``; either is None when missing.
+        ``(build, checksum, delta)``; each is None when missing.
     """
     if not suffix:
-        return None, None
+        return None, None, None
     by_name = {a["name"]: Asset(a["name"], a["browser_download_url"], int(a.get("size") or 0)) for a in assets}
     builds = [a for n, a in by_name.items() if n.endswith(f"-{version}{suffix}") and "-cli-" not in n.lower()]
     if not builds:
-        return None, None
+        return None, None, None
     build = sorted(builds, key=lambda a: a.name)[0]
-    return build, by_name.get(build.name + ".md5")
+    change = by_name.get(build.name.removesuffix(".dmg") + delta.SUFFIX) if build.name.endswith(".dmg") else None
+    return build, by_name.get(build.name + ".md5"), change
+
+
+def delta_chain(releases: list[dict], current: str, target: str, suffix: str | None) -> list[DeltaStep]:
+    """Return the deltas that lead from the running version to a release, oldest first.
+
+    A release's delta starts from the previous published release that has this platform's build, so the chain takes
+    every such release above the running version up to the target.
+
+    Args:
+        releases: The releases from GitHub's API.
+        current: The running version; a ``-dev`` suffix is ignored.
+        target: The release to reach, without ``v``.
+        suffix: This platform's build name ending (``platform_suffix``).
+
+    Returns:
+        The chain, or an empty list when the full build is to be downloaded: the running or the target version is not
+        published with this build, a release on the way has no delta or checksum, a delta's size is unknown or over
+        the cap, or the deltas together exceed ``DELTA_SHARE`` of the target's build.
+    """
+    mine, goal = parse_version(current.removesuffix("-dev")), parse_version(target)
+    if mine is None or goal is None:
+        return []
+    builds = {}
+    for rel in releases:
+        key = parse_version(rel.get("tag_name", ""))
+        if rel.get("draft") or key is None:
+            continue
+        version = rel["tag_name"].removeprefix("v")
+        build, checksum, change = pick_assets(rel.get("assets", []), suffix, version)
+        if build:
+            builds[key] = (version, build, checksum, change)
+    if mine not in builds or goal not in builds:
+        return []
+    chain: list[DeltaStep] = []
+    base = builds[mine][0]
+    for key in sorted(k for k in builds if mine < k <= goal):
+        version, _, checksum, change = builds[key]
+        if checksum is None or change is None or not 0 < change.size <= delta.DELTA_LIMIT:
+            return []
+        chain.append(DeltaStep(base, version, change, checksum))
+        base = version
+    if sum(step.asset.size for step in chain) > builds[goal][1].size * DELTA_SHARE:
+        return []
+    return chain
 
 
 def notes_asset(assets: list[dict]) -> Asset | None:
@@ -231,7 +304,7 @@ def latest(releases: list[dict], current: str, suffix: str | None) -> UpdateInfo
         if key is None or key <= mine:
             continue
         version = rel["tag_name"].removeprefix("v")
-        asset, checksum = pick_assets(rel.get("assets", []), suffix, version)
+        asset, checksum, _ = pick_assets(rel.get("assets", []), suffix, version)
         candidate = (key, rel, version, asset, checksum)
         if best is None or key > best[0]:
             best = candidate
@@ -251,6 +324,7 @@ def latest(releases: list[dict], current: str, suffix: str | None) -> UpdateInfo
         notes=rel.get("body") if isinstance(rel.get("body"), str) else "",
         notes_asset=notes_asset(rel.get("assets", [])),
         installable=bool(asset and checksum and is_compiled() and install_target() is not None),
+        deltas=delta_chain(releases, current, version, suffix) if asset and checksum else [],
     )
 
 
@@ -277,14 +351,20 @@ def check(timeout: float = 10.0) -> UpdateInfo | None:
 
 
 def parse_md5(text: str, name: str) -> str | None:
-    """Return the lower-case hash for ``name`` in an md5sum-style file (``<hash>  <name>``) or a lone hash, or None."""
+    """Return the lower-case hash for ``name`` in an md5sum-style file, or None.
+
+    A line naming the file (``<hash>  <name>``) wins; a line with a hash alone stands for any file.
+    """
+    alone = None
     for line in text.splitlines():
         parts = line.strip().split()
         if not parts or not re.fullmatch(r"[0-9a-fA-F]{32}", parts[0]):
             continue
-        if len(parts) == 1 or parts[-1].lstrip("*") == name:
+        if len(parts) == 1:
+            alone = alone or parts[0].lower()
+        elif parts[-1].lstrip("*") == name:
             return parts[0].lower()
-    return None
+    return alone
 
 
 def md5_of(path: Path) -> str:
@@ -299,18 +379,21 @@ def md5_of(path: Path) -> str:
 def download(
     info: UpdateInfo, dest: Path, progress: Callable[[int, int, str], None] | None = None, timeout: float = 30.0
 ) -> tuple[Path, str]:
-    """Download this platform's build of an update and verify it against the release's ``.md5`` file.
+    """Download an update and verify it: the new app built from its deltas, else this platform's build.
 
-    The build is written to a ``.part`` file first and renamed when its MD5 matches.
+    Deltas are applied to a copy of the installed app beside it; the installed app is only read. When anything about
+    them fails, the copy is removed, the reason logged and the full build downloaded. A download is written to a
+    ``.part`` file first and renamed when its MD5 matches the one in the release's ``.md5`` file.
 
     Args:
         info: The update, with its build and checksum.
-        dest: The folder the build is saved in; created when missing.
-        progress: Called with bytes done, bytes in total (0 when unknown) and the build's file name after each chunk.
+        dest: The folder downloads are saved in; created when missing.
+        progress: Called with bytes done, bytes in total (0 when unknown) and the file's name after each chunk.
         timeout: Seconds for each request.
 
     Returns:
-        The build's path and the MD5 to hand to ``install``.
+        The staged app or the build's path, and the digest to hand to ``install``: ``delta.tree_digest`` of a staged
+        app, the build's MD5.
 
     Raises:
         ServiceError: ``update_unavailable`` without a build or checksum, ``update_download_failed`` on a network or
@@ -319,35 +402,143 @@ def download(
     if not info.asset or not info.checksum:
         raise ServiceError("update_unavailable", version=info.version)
     dest.mkdir(parents=True, exist_ok=True)
+    staged = _stage_deltas(info, dest, progress, timeout)
+    if staged is not None:
+        return staged
+    expected = _listed_md5(info.checksum, info.asset.name, timeout)
+    return _fetch(info.asset, expected, dest, progress, timeout), expected
+
+
+def _listed_md5(checksum: Asset, name: str, timeout: float) -> str:
+    """Download an ``.md5`` file and return the hash it lists for ``name``."""
     try:
-        expected = parse_md5(_get(info.checksum.url, timeout).decode("utf-8", "replace"), info.asset.name)
+        expected = parse_md5(_get(checksum.url, timeout).decode("utf-8", "replace"), name)
     except Exception as e:
         raise ServiceError("update_download_failed", error=str(e)) from e
     if not expected:
-        raise ServiceError("update_checksum_mismatch", file=info.asset.name)
-    target = dest / info.asset.name
+        raise ServiceError("update_checksum_mismatch", file=name)
+    return expected
+
+
+def _fetch(
+    asset: Asset,
+    expected: str,
+    dest: Path,
+    progress: Callable[[int, int, str], None] | None,
+    timeout: float,
+    limit: int | None = None,
+) -> Path:
+    """Download an asset into ``dest`` and keep it only when its MD5 is ``expected``.
+
+    ``limit`` stops a download that grows past that many bytes.
+    """
+    if not is_safe_file_name(asset.name):
+        raise ServiceError("update_download_failed", error="unsafe file name")
+    target = dest / asset.name
     partial = target.with_suffix(target.suffix + ".part")
     try:
-        req = urllib.request.Request(info.asset.url, headers={"User-Agent": USER_AGENT})
+        req = urllib.request.Request(asset.url, headers={"User-Agent": USER_AGENT})
         with urllib.request.urlopen(req, timeout=timeout) as res, partial.open("wb") as out:
-            total = int(res.headers.get("Content-Length") or info.asset.size or 0)
+            total = int(res.headers.get("Content-Length") or asset.size or 0)
             done = 0
             while True:
                 chunk = res.read(CHUNK)
                 if not chunk:
                     break
-                out.write(chunk)
                 done += len(chunk)
+                if limit is not None and done > limit:
+                    raise ValueError(f"{asset.name} is larger than listed")
+                out.write(chunk)
                 if progress:
-                    progress(done, total, info.asset.name)
+                    progress(done, total, asset.name)
     except Exception as e:
         partial.unlink(missing_ok=True)
         raise ServiceError("update_download_failed", error=str(e)) from e
     if md5_of(partial) != expected:
         partial.unlink(missing_ok=True)
-        raise ServiceError("update_checksum_mismatch", file=info.asset.name)
+        raise ServiceError("update_checksum_mismatch", file=asset.name)
     os.replace(partial, target)
-    return target, expected
+    return target
+
+
+# --- delta updates (macOS): the new app is built beside the installed one ---
+
+
+def _staging_prefix(app: Path) -> str:
+    return f".{app.stem}.delta-"
+
+
+def _previous_app(app: Path) -> Path:
+    """Where the swap helper keeps the installed app until the new one is in its place."""
+    return app.with_name(f".{app.name}.previous")
+
+
+def _discard_leftovers(app: Path) -> None:
+    """Remove staged copies and a replaced app left beside ``app``."""
+    for other in app.parent.iterdir():
+        if other.name.startswith(_staging_prefix(app)) and other.name.endswith(".app"):
+            delta.discard(other)
+    delta.discard(_previous_app(app))
+
+
+def discard_staged_updates() -> None:
+    """Remove what earlier updates left beside the installed app: staged copies never installed and a replaced app.
+
+    macOS builds only.
+    """
+    if sys.platform != "darwin" or devmode.active() or not is_compiled():
+        return
+    app = install_target()
+    if app is None:
+        return
+    try:
+        _discard_leftovers(app)
+    except OSError:
+        logger.warning("Update leftovers retained until they can be removed", exc_info=True)
+
+
+def _stage_deltas(
+    info: UpdateInfo, dest: Path, progress: Callable[[int, int, str], None] | None, timeout: float
+) -> tuple[Path, str] | None:
+    """Build the new app from the update's deltas, or return None for the full build to be downloaded.
+
+    Returns:
+        The staged ``.app`` beside the installed one and its digest.
+    """
+    app = install_target() if sys.platform == "darwin" else None
+    if not info.deltas or app is None:
+        return None
+    files: list[Path] = []
+    staged = None
+    try:
+        done = 0
+        for step in info.deltas:
+            expected = _listed_md5(step.checksum, step.asset.name, timeout)
+            report = None
+            if progress:
+
+                def report(current: int, _: int, name: str, before: int = done) -> None:
+                    progress(before + current, info.download_size, name)
+
+            limit = min(step.asset.size, delta.DELTA_LIMIT)
+            files.append(_fetch(step.asset, expected, dest, report, timeout, limit))
+            done += step.asset.size
+        _discard_leftovers(app)
+        staged = Path(tempfile.mkdtemp(prefix=_staging_prefix(app), suffix=".app", dir=app.parent))
+        staged.chmod(stat.S_IMODE(app.stat().st_mode))
+        delta.clone_app(app, staged)
+        for step, file in zip(info.deltas, files):
+            delta.apply_delta(file, staged, step.base, step.version)
+        delta.verify_signature(staged)
+        return staged, delta.tree_digest(staged)
+    except Exception:  # whatever went wrong, the full build still installs the update
+        logger.warning("delta update failed, downloading the full build", exc_info=True)
+        if staged is not None:
+            delta.discard(staged)
+        return None
+    finally:
+        for file in files:
+            file.unlink(missing_ok=True)
 
 
 # --- installing: a script swaps the program in once this process has quit ---
@@ -420,6 +611,8 @@ def _has_older_neighbor(program: Path) -> bool:
     for other in program.parent.iterdir():
         if other == program or other.suffix.lower() != program.suffix.lower():
             continue
+        if sys.platform == "darwin" and other.name.startswith("."):
+            continue  # an update's own staged copy
         if sys.platform == "darwin":
             try:
                 with (other / "Contents" / "Info.plist").open("rb") as stream:
@@ -474,29 +667,26 @@ def consume_upgrade_handoff() -> bool:
         return False
 
 
-def _previous_app(app: Path) -> Path:
-    """Where the swap helper keeps the installed app until the new one is in its place."""
-    return app.with_name(f".{app.name}.previous")
-
-
-def macos_script(dmg: Path, app: Path, pid: int) -> str:
-    """Return the shell script that swaps the app for the one in a disk image once this process has quit.
+def macos_script(source: Path, app: Path, pid: int) -> str:
+    """Return the shell script that swaps the app for the new one once this process has quit.
 
     The installed app is renamed aside first and moved back when the new one cannot take its place.
 
     Args:
-        dmg: The downloaded disk image; removed after the swap.
+        source: The downloaded disk image, removed after the swap, or the staged ``.app`` beside the installed one,
+            which is moved into its place (and removed when that fails).
         app: The installed ``.app`` bundle, replaced and started again.
         pid: The process the script waits for.
     """
     q = shlex.quote
-    staged = app.with_name(f".{app.stem}.update.app")
+    from_image = source.suffix != ".app"
+    staged = app.with_name(f".{app.stem}.update.app") if from_image else source
     previous = _previous_app(app)
-    return f"""#!/bin/sh
-# waits for the app to quit, then replaces it with the one in the downloaded disk image and starts it again
+    head = f"""#!/bin/sh
+# waits for the app to quit, then replaces it with the new one and starts it again
 while kill -0 {pid} 2>/dev/null; do sleep 0.5; done
 swap() {{
-  # the installed app is kept aside until the new one is in place, and moved back if that fails
+  # the installed app is kept aside until the new one is in its place, and moved back if that fails
   rm -rf {q(str(previous))}
   [ ! -e {q(str(previous))} ] || return 1
   mv {q(str(app))} {q(str(previous))} || return 1
@@ -507,8 +697,11 @@ swap() {{
   mv {q(str(previous))} {q(str(app))}
   return 1
 }}
-MNT=$(mktemp -d)
-hdiutil attach -nobrowse -readonly -mountpoint "$MNT" {q(str(dmg))} >/dev/null
+UPDATED=0
+"""
+    if from_image:
+        body = f"""MNT=$(mktemp -d)
+hdiutil attach -nobrowse -readonly -mountpoint "$MNT" {q(str(source))} >/dev/null
 STATUS=$?
 if [ "$STATUS" -ne 0 ]; then
   # the disk image did not mount: start the installed app again, then report the failure
@@ -517,7 +710,6 @@ if [ "$STATUS" -ne 0 ]; then
   exit "$STATUS"
 fi
 SRC=$(find "$MNT" -maxdepth 1 -name '*.app' | head -n 1)
-UPDATED=0
 if [ -n "$SRC" ]; then
   rm -rf {q(str(staged))}
   if ditto "$SRC" {q(str(staged))} && swap; then
@@ -527,14 +719,22 @@ if [ -n "$SRC" ]; then
 fi
 hdiutil detach "$MNT" >/dev/null
 rmdir "$MNT"
-xattr -dr com.apple.quarantine {q(str(app))} 2>/dev/null
-rm -f {q(str(dmg))}
-if [ "$UPDATED" -eq 1 ]; then
+"""
+        cleanup = f"rm -f {q(str(source))}\n"
+    else:
+        body = f"""if [ -d {q(str(staged))} ] && swap; then
+  UPDATED=1
+fi
+"""
+        cleanup = f"[ -d {q(str(app))} ] && rm -rf {q(str(staged))}\n"
+    tail = f"""xattr -dr com.apple.quarantine {q(str(app))} 2>/dev/null
+{cleanup}if [ "$UPDATED" -eq 1 ]; then
   open --env BAMT_UPDATE_APPLIED=1 {q(str(app))} || open {q(str(app))}
 else
   open {q(str(app))}
 fi
 """
+    return head + body + tail
 
 
 def windows_script(pids: list[int]) -> str:
@@ -586,7 +786,7 @@ del "%~f0"
 
 
 def install(downloaded: Path, expected_md5: str) -> None:
-    """Recheck the MD5 retained from ``download``, then start the swap helper; the caller must quit.
+    """Recheck the digest retained from ``download``, then start the swap helper; the caller must quit.
 
     Raises:
         ServiceError: As ``prepare_install`` raises.
@@ -595,19 +795,19 @@ def install(downloaded: Path, expected_md5: str) -> None:
 
 
 def prepare_install(downloaded: Path, expected_md5: str) -> Callable[[], None]:
-    """Recheck a downloaded build's MD5 and write the swap helper, returning its launch for a confirmed native close.
+    """Recheck a download's digest and write the swap helper, returning its launch for a confirmed native close.
 
     Args:
-        downloaded: The build ``download`` saved.
-        expected_md5: The MD5 ``download`` returned.
+        downloaded: The build or staged app ``download`` returned.
+        expected_md5: The digest ``download`` returned with it.
 
     Returns:
         A function that starts the helper; the App must quit after calling it.
 
     Raises:
         ServiceError: ``update_unsupported`` for a run from source, a program that cannot be replaced or another
-            platform; ``update_checksum_mismatch`` when the file's MD5 differs; ``update_download_failed`` when the
-            file cannot be read.
+            platform; ``update_checksum_mismatch`` when the digest differs; ``update_download_failed`` when the
+            download cannot be read.
     """
     target = install_target()
     if not is_compiled() or target is None:
@@ -615,8 +815,9 @@ def prepare_install(downloaded: Path, expected_md5: str) -> Callable[[], None]:
     if not re.fullmatch(r"[0-9a-fA-F]{32}", expected_md5):
         raise ServiceError("update_checksum_mismatch", file=downloaded.name)
     try:
-        actual = md5_of(downloaded)
-    except OSError as e:
+        staged = sys.platform == "darwin" and downloaded.is_dir()
+        actual = delta.tree_digest(downloaded) if staged else md5_of(downloaded)
+    except (OSError, delta.DeltaError) as e:
         raise ServiceError("update_download_failed", error=str(e)) from e
     if actual != expected_md5.lower():
         raise ServiceError("update_checksum_mismatch", file=downloaded.name)

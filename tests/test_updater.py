@@ -182,9 +182,24 @@ def test_a_notes_file_listed_as_too_large_is_not_downloaded(monkeypatch):
 def test_pick_assets_skips_the_cli_build():
     win = "-windows-x64.exe"
     assets = release("0.1.0", f"BAMPT-cli-0.1.0{win}", f"BAMPT-0.1.0{win}", f"BAMPT-0.1.0{win}.md5")["assets"]
-    build, checksum = updater.pick_assets(assets, win, "0.1.0")
-    assert build.name == f"BAMPT-0.1.0{win}" and checksum.name == build.name + ".md5"
-    assert updater.pick_assets(assets, None, "0.1.0") == (None, None)
+    build, checksum, change = updater.pick_assets(assets, win, "0.1.0")
+    assert build.name == f"BAMPT-0.1.0{win}" and checksum.name == build.name + ".md5" and change is None
+    assert updater.pick_assets(assets, None, "0.1.0") == (None, None, None)
+
+
+@pytest.mark.parametrize("arch", ["arm64", "x86_64"])
+def test_pick_assets_finds_the_delta_named_like_the_disk_image(arch):
+    suffix = f"-macos-{arch}.dmg"
+    stem = f"BAMPT-0.1.1-macos-{arch}"
+    names = [f"{stem}.dmg", f"{stem}.dmg.md5", f"{stem}.delta", "BAMPT-0.1.1-macos-other.delta"]
+    _, _, change = updater.pick_assets(release("0.1.1", *names)["assets"], suffix, "0.1.1")
+    assert change.name == f"{stem}.delta"
+    # a release without one stays what it was
+    build, checksum, change = updater.pick_assets(release("0.1.1", *names[:2])["assets"], suffix, "0.1.1")
+    assert build and checksum and change is None
+    # only disk images have deltas
+    windows = [f"BAMPT-0.1.1{WIN}", f"BAMPT-0.1.1{WIN}.delta", "BAMPT-0.1.1-windows-x64.delta"]
+    assert updater.pick_assets(release("0.1.1", *windows)["assets"], WIN, "0.1.1")[2] is None
 
 
 def test_parse_md5():
@@ -193,6 +208,17 @@ def test_parse_md5():
     assert updater.parse_md5(f"{h.upper()} *app.dmg", "app.dmg") == h
     assert updater.parse_md5(h, "app.dmg") == h
     assert updater.parse_md5(f"{h}  other.dmg", "app.dmg") is None
+
+
+def test_parse_md5_reads_each_line_of_a_build_with_a_delta():
+    image, change = "a" * 32, "b" * 32
+    for newline in ("\n", "\r\n"):
+        text = f"{image}  app.dmg{newline}{change}  app.delta{newline}"
+        assert updater.parse_md5(text, "app.dmg") == image
+        assert updater.parse_md5(text, "app.delta") == change
+        assert updater.parse_md5(text, "other.delta") is None
+    # a line naming the file wins over an earlier hash without a name
+    assert updater.parse_md5(f"{image}\n{change}  app.delta\n", "app.delta") == change
 
 
 def test_download_checks_the_md5(tmp_path, monkeypatch):
@@ -311,6 +337,22 @@ FAILING_MOVE = 'case "$1" in *{marker}*) exit 1 ;; esac\nexec /bin/mv "$@"'
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="macOS swap helper")
 @pytest.mark.parametrize("fails", [False, True])
+def test_macos_helper_moves_a_staged_app_into_place_or_keeps_the_old_one(tmp_path, fails):
+    app, staged, pid = swap_fixture(tmp_path, ".Tool's App.delta-x1.app")
+    script = updater.macos_script(staged, app, pid)
+    assert "hdiutil" not in script and "ditto" not in script
+    stubs = {"hdiutil": "exit 9"}
+    if fails:
+        stubs["mv"] = FAILING_MOVE.format(marker=".delta-x1")
+    assert run_helper(tmp_path, script, stubs).returncode == 0
+    assert (app / "version").read_text() == ("old" if fails else "new")
+    assert sorted(p.name for p in app.parent.iterdir()) == [app.name]  # nothing staged or kept aside remains
+    opened = (tmp_path / "opened.txt").read_text().splitlines()
+    assert opened == ([str(app)] if fails else ["--env", "BAMT_UPDATE_APPLIED=1", str(app)])
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="macOS swap helper")
+@pytest.mark.parametrize("fails", [False, True])
 def test_macos_helper_keeps_the_old_app_until_the_images_app_is_in_place(tmp_path, fails):
     app, image, pid = swap_fixture(tmp_path, "image/New.app")
     dmg = tmp_path / "new app.dmg"
@@ -325,6 +367,15 @@ def test_macos_helper_keeps_the_old_app_until_the_images_app_is_in_place(tmp_pat
     assert sorted(p.name for p in app.parent.iterdir()) == sorted([app.name, "image"])
     assert not dmg.exists()
     assert (tmp_path / "opened.txt").read_text().splitlines()[-1] == str(app)
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="macOS swap helper")
+def test_macos_helper_installs_nothing_when_the_old_app_cannot_be_set_aside(tmp_path):
+    app, staged, pid = swap_fixture(tmp_path, ".Tool's App.delta-x1.app")
+    # the first move, the installed app's, fails
+    stubs = {"mv": "exit 1"}
+    assert run_helper(tmp_path, updater.macos_script(staged, app, pid), stubs).returncode == 0
+    assert (app / "version").read_text() == "old" and not staged.exists()
 
 
 def test_install_refuses_development_runs(tmp_path):

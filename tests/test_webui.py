@@ -1705,6 +1705,24 @@ def test_update_rpc_keeps_a_verified_version_for_later_and_installs_only_on_requ
     assert update_env.quits == [True]
 
 
+def test_update_rpc_keeps_and_installs_a_staged_app(app, services, update_env, monkeypatch, tmp_path):
+    from bmpt.host import updater
+
+    staged = tmp_path / ".Tool.delta-x.app"
+
+    def download(info, dest, progress):
+        staged.mkdir()
+        return staged, "tree-digest"
+
+    monkeypatch.setattr(updater, "download", download)
+    rpc(app, "app.checkUpdate")
+    assert download_update(app, services) == str(staged)
+    ready = rpc(app, "app.checkUpdate")["result"]
+    assert ready["downloaded"] is True and ready["file"] == str(staged)
+    assert rpc(app, "app.installUpdate", file=str(staged)) == {"result": None}
+    assert update_env.installs == [(staged, "tree-digest")]
+
+
 def test_update_rpc_never_reuses_a_download_for_another_version(app, services, update_env):
     rpc(app, "app.checkUpdate")
     old = download_update(app, services)
