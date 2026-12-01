@@ -43,7 +43,7 @@ def test_font_update_moves_only_payload_and_names_and_preserves_target_metrics(t
     }
     saves = []
     monkeypatch.setattr(Bundle, "load", lambda path, *args: bundles[path])
-    monkeypatch.setattr(Bundle, "save", lambda *args: (saves.append(args) or True, "saved"))
+    monkeypatch.setattr(Bundle, "save", lambda *args, **kwargs: (saves.append(args) or True, "saved"))
     result = core.process_mod_update(
         [source_path], [target_path], tmp_path / "output", {"Font"}, SaveOptions(), match_strategy="name_type"
     )

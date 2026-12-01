@@ -49,8 +49,8 @@
     },
     "src/ba_modding_toolkit/bundle.py": {
       "blob": "6bf118521834b9a32e5de319290d6d79b83fd04f",
-      "non_import_ast_sha256": "63cc77e762e58ad5f0ac92d2eac318dcc47e6546672ce8eb985bd2b1f8f4c2b4",
-      "masked_import_lines_sha256": "065c5d5b09dc778d7554be40763bc3a9eac1de5c8dba2101cb28020df3347696"
+      "non_import_ast_sha256": "a21b9cc069cd7a2ec37538a519dd7cc66339724581cb3faa6e43c9761d17d72c",
+      "masked_import_lines_sha256": "4ff14416597160bb52aeda1cdeb44899cbe5a5f3df96f3b6aecd3a2f046afed8"
     },
     "src/ba_modding_toolkit/cli/__main__.py": {
       "blob": "d24c3ec2f890ae7ae00da4d3641ad2a07789af81",
@@ -89,18 +89,18 @@
     },
     "src/ba_modding_toolkit/core/mod_install.py": {
       "blob": "e0c80a3d48963cde4d2352a08f0f0d8f60a5b014",
-      "non_import_ast_sha256": "7874dcffef60da69953cb4d91b246bd8e2850a67205a2fa7829e560e18d92116",
-      "masked_import_lines_sha256": "e4c07c67559d348aadc943fbbfc5718b126df495d4f8085719da86ae0907f41e"
+      "non_import_ast_sha256": "2c4095afa6a0d7dec0a80fc2c87fdced9c5ea7f010413362c37c819d04d55dbf",
+      "masked_import_lines_sha256": "03c208a4bf4afd86c4ae4943079ce1e690d8d26e77162a03baf06317c98b89c9"
     },
     "src/ba_modding_toolkit/core/mod_update.py": {
       "blob": "a9098e8dfff44b5b7b2783e2e40fc69e0a47dc04",
-      "non_import_ast_sha256": "5637aacec53def6a36076c132184cab1ed712ceb9c1cf9b1405a69c1ce9aa29a",
-      "masked_import_lines_sha256": "e81bdea409ec2c874c65d78e0940768851f9b6dbb07a1e89504f82c50c3260c1"
+      "non_import_ast_sha256": "bcc4269a75e21c0b87f6b61cf633c15abd37912792f3569d3d40bbfba34d1d46",
+      "masked_import_lines_sha256": "ad7fec9c1944515825c389bbd68c7a249e85c6fd0dbcdaf30dec005174d1fae2"
     },
     "src/ba_modding_toolkit/core/packing.py": {
       "blob": "db01cb5fbd994485c17406af29308a2e0788fdc3",
-      "non_import_ast_sha256": "5d869db4d8c70e9df5ec5e2efdc20d4143f18cf0da54aa09695d960d32f36bb2",
-      "masked_import_lines_sha256": "d385fd7aaf95776d8809805411907f76b46a1eedec5ffd7ef3b1db64e4e278a6"
+      "non_import_ast_sha256": "a726a8e70e0e2370b95490e22aa20866130e3593686e054866be703385c1f070",
+      "masked_import_lines_sha256": "8d6c6bf1a5da4508484e8acf9fc17bb65f9a40674f56e1df2ced8ac5eb1eb5e4"
     },
     "src/ba_modding_toolkit/core/preview.py": {
       "blob": "46b0249932ca31203581f9a49fc3de12c88148c6",
@@ -169,8 +169,8 @@
     },
     "src/ba_modding_toolkit/gui/tabs/crc_tool_tab.py": {
       "blob": "7cfb5452b6f650b45f7c2d23459c4e51c2720f82",
-      "non_import_ast_sha256": "bf2eef9daf3a591f24c98aceec25f5861795ed7b2f2a8f22d715d9592f8a71ce",
-      "masked_import_lines_sha256": "43b594ac29b9051e5ec8a5b67e4dec526ce445cb7d0d6d1961d17cb4cdeeba3b"
+      "non_import_ast_sha256": "6a7b610d296c9c75df41966859a4ae3248edb9987b128943aa4c8ac20ada9002",
+      "masked_import_lines_sha256": "d1c05a3c452d13bfbb7dfe25483082459e030decf0d607877d035ed4e30b4cbb"
     },
     "src/ba_modding_toolkit/gui/tabs/mod_install_tab.py": {
       "blob": "f88941d82c2e99c60c3b5544abb3528aad746c22",
@@ -258,8 +258,8 @@
     },
     "src/ba_modding_toolkit/naming.py": {
       "blob": "e8c7930c3e97928875babae1577da00eb5c69483",
-      "non_import_ast_sha256": "03d8a20d0dc2a817090311967a1d07da7ac921775b67314e0ee37d2a18f3578f",
-      "masked_import_lines_sha256": "159739dec98036aa8aa69c321396cbdb9604cc049fa8fb8cb7cba439d3728dfd"
+      "non_import_ast_sha256": "ec95e5ce2d5b570395a24aedd79a971b3c0f8615f7d4dfe5c842569290e18661",
+      "masked_import_lines_sha256": "54bc7ac49c7838450ea4e951b2936552ce7e078a8e3aecc464c26b3a00aee77a"
     },
     "src/ba_modding_toolkit/references.py": {
       "blob": "bb2596da4968f0f58701c5147ebe7e1793c67d04",

@@ -222,7 +222,8 @@
 			"original_file_crc32": "원본 파일 CRC32: {crc}",
 			"match_yes": "CRC 일치: ✅ 예",
 			"match_no": "CRC 일치: ❌ 아니요",
-			"correction_failed_file_not_generated": "CRC 수정 실패. 최종 파일 \"{name}\"을(를) 만들지 못했습니다."
+			"correction_failed_file_not_generated": "CRC 수정 실패. 최종 파일 \"{name}\"을(를) 만들지 못했습니다.",
+			"target_crc_unavailable": "대상 CRC를 확인할 수 없습니다: \"{name}\"."
 		},
 		"spine": {
 			"version_conflict_header": "다음 .skel 파일은 Spine 버전이 대상 버전({major_minor}.x)과 달라 거부되었습니다:",
