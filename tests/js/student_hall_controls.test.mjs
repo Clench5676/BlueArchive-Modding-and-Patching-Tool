@@ -30,7 +30,7 @@ const bg = node("Bg", [], [sprite("Common_Bg_Raius5px_Shadow", 156, 104, "#fffff
 const loop = node("Able_Count", [
   bg,
   node("Icon", [], [sprite("Common_Icon_Change_Count", 116, 84, "#466399/1.00")], { pos: [3, 8], scale: [0.9, 0.9] }),
-  node("Label_SpineCount", [], [{ text: "9/9", color: "#466399/1.00" }]),
+  node("Label_SpineCount", [], [{ text: "9/9", color: "#466399/1.00" }], { pos: [3.5, 6] }),
 ]);
 const duty = (name, tint) => node(name, [node("Icon", [], [sprite("Common_Icon_SpecialLobby", 68, 68, tint, 5)])]);
 const home = node("UILobby", [
@@ -223,6 +223,8 @@ test("icon actions retain localized accessible names and disable during writes",
   assert.ok(wired.some((b) => b.name === "localized:studentHall.addPortraits"));
   assert.equal(find(rendered, "Save/Label_SpineCount").widgets[0].text, "localized:popup.save");
   assert.equal(find(rendered, "Cancel/Label_SpineCount").widgets[0].text, "localized:popup.cancel");
+  // captions sit on the body above Bg's shadow, as the prefab places them, and stay centred across
+  for (const name of ["Save", "Cancel"]) assert.deepEqual(find(rendered, `${name}/Label_SpineCount`).pos, [0, 6]);
 });
 
 test("rendered layer arrows rotate in screen coordinates while retaining centered native sprite geometry", async () => {
