@@ -20,9 +20,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-import toml
 
-from ..core import devmode
+from ..core import devmode, toml_text
 from ..core.errors import ServiceError
 from ..core.filelock import file_lock
 from . import upgrade_files as files
@@ -824,7 +823,7 @@ class DataUpgrade:
                     rebased = rebase(document, "C", moved)
                     if document != rebased:
                         files.write_bytes(stage / "source-recovery" / item.relative, content)
-                        content = toml.dumps(rebased).encode()
+                        content = toml_text.dumps(rebased).encode()
                     files.write_bytes(stage / store.current, content)
                     load_document("C", stage / store.current)
                     continue

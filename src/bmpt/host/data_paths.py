@@ -19,9 +19,8 @@ from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from typing import Any
 
-import toml
 
-from ..core import devmode
+from ..core import devmode, toml_text
 from ..core.filelock import file_lock
 
 APP_DIR_NAME = "bluearchive-modding-patching-tool"
@@ -129,13 +128,13 @@ def _rewrite_file(path: Path, old: Path, new: Path) -> Any:
     except FileNotFoundError:
         return None
     try:
-        data = toml.loads(text) if path.suffix == ".toml" else json.loads(text)
-    except (ValueError, toml.TomlDecodeError):
+        data = toml_text.loads(text) if path.suffix == ".toml" else json.loads(text)
+    except ValueError:
         logger.warning("Leaving unreadable migration input unchanged: %s", path)
         return None
     changed = _rebase(data, old, new)
     if changed != data:
-        _atomic_text(path, toml.dumps(changed) if path.suffix == ".toml" else json.dumps(changed, indent=2) + "\n")
+        _atomic_text(path, toml_text.dumps(changed) if path.suffix == ".toml" else json.dumps(changed, indent=2) + "\n")
     return changed
 
 

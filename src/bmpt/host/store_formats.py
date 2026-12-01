@@ -12,7 +12,8 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any, Literal
 
-import toml
+from ..core import toml_text
+
 
 Document = dict[str, Any]
 RESOURCE_TYPES = {"spr": "portrait", "lobby": "memorialLobby", "model": "chibi", "other": "other"}
@@ -553,7 +554,7 @@ def load_document(store_id: str, path: Path, generation: int = GENERATION) -> Do
     """Load an authoritative document with the selected generation's strict reader."""
     content = path.read_bytes()
     if store_id == "C":
-        return toml.loads(content.decode("utf-8"))
+        return toml_text.loads(content.decode("utf-8"))
     data = parse_json(content)
     _check(store_id, data, generation)
     return data

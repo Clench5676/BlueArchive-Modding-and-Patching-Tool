@@ -5,7 +5,7 @@ import tkinter as tk
 from pathlib import Path
 from dataclasses import dataclass
 from typing import Annotated, Any, TYPE_CHECKING, get_type_hints
-import toml
+from bmpt.core import toml_text
 
 if TYPE_CHECKING:
     from .app import App
@@ -188,13 +188,13 @@ class ConfigManager:
             if epoch_root(self.config_file, "data"):
                 lock = self.config_file.with_suffix(".toml.lock")
                 with file_lock(lock, timeout=2):
-                    current = toml.load(self.config_file) if self.config_file.exists() else {}
+                    current = toml_text.loads(self.config_file.read_text(encoding='utf-8')) if self.config_file.exists() else {}
                     for group, values in data.items():
                         current.setdefault(group, {}).update(values)
-                    write_bytes(self.config_file, toml.dumps(current).encode("utf-8"))
+                    write_bytes(self.config_file, toml_text.dumps(current).encode("utf-8"))
             else:
                 with open(self.config_file, 'w', encoding='utf-8') as f:
-                    toml.dump(data, f)
+                    f.write(toml_text.dumps(data))
             return True
         except Exception as e:
             print(t("log.config.save_failed", error=e))
@@ -207,7 +207,7 @@ class ConfigManager:
                 return False
             
             with open(self.config_file, 'r', encoding='utf-8') as f:
-                data = toml.load(f)
+                data = toml_text.loads(f.read())
 
             from bmpt.host.config import migrate_game_directories
 
