@@ -129,8 +129,8 @@
     },
     "src/ba_modding_toolkit/gui/configs.py": {
       "blob": "9867e76da6d94ed049ec5679f828a212cc7e43e8",
-      "non_import_ast_sha256": "0a2812fbfac33d1d4deab4e95f0d5b673cd52b8a3b18230094c951a02195786c",
-      "masked_import_lines_sha256": "ba9155d3e34bef2d14a11655dfbd545d0064163146eeee9c6ed8a3bc1f60803b"
+      "non_import_ast_sha256": "601c807788405c88f1197bcd13d29804ac8730b9651e28241016d68976b120ec",
+      "masked_import_lines_sha256": "972684083c799a9f51349d8f668a91520cf1321980a7d7ef97e914aa84a8c036"
     },
     "src/ba_modding_toolkit/gui/main.py": {
       "blob": "59c17c5685283fa1fb8001b16c37da39f5bef1c1",
@@ -372,6 +372,12 @@
       "line": 22,
       "original": "from ..texture_guard import texture_image",
       "import": "from bmpt.unity.texture_guard import texture_image"
+    },
+    {
+      "file": "src/ba_modding_toolkit/gui/configs.py",
+      "line": 8,
+      "original": "import toml",
+      "import": "from bmpt.core import toml_text"
     },
     {
       "file": "src/ba_modding_toolkit/gui/configs.py",
