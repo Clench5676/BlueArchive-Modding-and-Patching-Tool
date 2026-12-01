@@ -1256,7 +1256,7 @@ test("the help fits its opening lines together in every locale, with and without
           assert.ok(!("scanOff" in ui.mods) && !("allowCheck" in ui.mods), lang);
           for (let i = 0; i < 2; i++) {
             assert.equal(lines[i].style.textAlign, "left");
-            assert.equal(lines[i].style.fontSize, `${(NGUI.fontSizeFor(texts[i], fs) * scale).toFixed(2)}px`);
+            assert.equal(lines[i].style.fontSize, `${(fs * scale).toFixed(2)}px`);
             assert.equal(lines[i].textContent.replaceAll("\n", " ").replaceAll(" ", ""), texts[i].replaceAll(" ", ""));
           }
           // the game folder's switch method after the opening lines, in one line

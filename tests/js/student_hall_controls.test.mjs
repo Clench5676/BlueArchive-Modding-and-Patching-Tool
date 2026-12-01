@@ -513,10 +513,7 @@ for (const locale of ["en-US", "zh-CN", "zh-TW", "ja-JP", "ko-KR", "th-TH"])
         assert.equal(label.text.replace(/\s/g, ""), fixture.T(key).replace(/\s/g, ""));
         for (const line of label.text.split("\n"))
           assert.ok(real.glyphWidth(line, label.fontSize) <= width / S - 2 * CONTROL.buttonXS.pad + 1e-9);
-        assert.ok(
-          label.text.split("\n").length * real.fontSizeFor(label.text, label.fontSize) * real.LINE_PITCH <=
-            label.h_ + 1e-9,
-        );
+        assert.ok(label.text.split("\n").length * label.fontSize * real.LINE_PITCH <= label.h_ + 1e-9);
       }
     } finally {
       fixture.NGUI.fitGroup = previous;

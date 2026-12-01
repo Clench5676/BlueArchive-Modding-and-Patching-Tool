@@ -206,9 +206,11 @@ portrait index permits the alt. All playable alts remain in the student list.
   control's caption is never ellipsized. Options side by side share one size (`ngui.fitGroup`), each option measured
   in its own `lang`. Text with no break to wrap at keeps the largest size under its floor at which it fits on one
   line; `fitGroup` breaks inside a CJK word only when no word-level wrap keeps the size at its floor.
-- Fonts: the page ships Resource Han Rounded CN (`web/fonts`, OFL). It has Simplified glyph forms and no Hangul or
-  Thai, so the html `lang` (set from the UI language) picks a stack in `app.css`: zh-CN and en-US keep the font for
-  everything; the other languages keep it for Latin letters and digits only and draw the rest with the language's
-  system font, the full font last. Text in another language than the page's carries its own `lang` and draws with
-  that language's stack. `ngui.textWidth` measures with the same stack the text draws with. The classic GUI switches
-  its own text widgets the same way (`Theme.use_language`).
+- Fonts: the page ships Noto Sans, Noto Sans SC and Noto Sans TC (`web/fonts`, OFL), the fonts the game's Global
+  client draws English and Traditional Chinese with. They have no Hangul or Thai, so the html `lang` (set from the UI
+  language) picks a stack in `app.css`: zh-CN and en-US draw everything in Noto Sans and Noto Sans SC, zh-TW in Noto
+  Sans and Noto Sans TC; ja, ko and th keep Noto Sans for Latin letters and digits and draw the rest with the
+  language's system font, Noto Sans SC last. The normal weight is Regular in English and Medium in the other
+  languages (`--w`, `page-font.js`); bold labels draw in Bold. Text in another language than the page's carries its
+  own `lang` and draws with that language's stack. `ngui.textWidth` measures with the same stack and weight the
+  text draws with. The classic GUI switches its own text widgets the same way (`Theme.use_language`).

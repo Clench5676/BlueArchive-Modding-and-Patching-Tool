@@ -22,7 +22,7 @@ globalThis.document = {
 };
 globalThis.getComputedStyle = () => ({ getPropertyValue: () => "" });
 const NGUI = await import("../../src/bmpt/web/js/ui/ngui.js");
-const { LINE_PITCH, fitGroup, fitLabels, fitRow, fitText, fontSizeFor, glyphWidth } = NGUI;
+const { LINE_PITCH, fitGroup, fitLabels, fitRow, fitText, glyphWidth } = NGUI;
 
 const LOCALES = ["en-US", "zh-CN", "zh-TW", "ja-JP", "ko-KR", "th-TH"];
 const web = new Map();
@@ -42,7 +42,7 @@ const source = async (file) => flat(await raw(file));
 const popupSource = async () => (await Promise.all(POPUP_MODULES.map((file) => source(`ui/${file}`)))).join("\n");
 
 const widest = (f) => Math.max(...f.text.split("\n").map((l) => glyphWidth(l, f.fs)));
-const tall = (f) => f.lines * fontSizeFor(f.text, f.fs) * LINE_PITCH;
+const tall = (f) => f.lines * f.fs * LINE_PITCH;
 const keepsEverything = (f, caption) =>
   assert.equal(
     f.text.replace(/\s/g, ""),
@@ -346,7 +346,10 @@ for (const locale of LOCALES)
   test(`Settings tabs and button pairs share one size and fit in ${locale}`, async () => {
     const settings = await source("settings/settings.js"),
       buttons = await source("ui/game-buttons.js");
-    assert.match(settings, /fitGroup\(TABS\.map\(\(id\) => T\(`settings\.tab\.\$\{id\}`\)\), 56, 40, 300, 2\)/);
+    assert.match(
+      settings,
+      /fitGroup\(\s*TABS\.map\(\(id\) => T\(`settings\.tab\.\$\{id\}`\)\),\s*56,\s*40,\s*300,\s*2,/,
+    );
     assert.match(
       settings,
       /XS_BUTTON\.fs, XS_BUTTON\.fsMin,\s*XS_BUTTON\.w - XS_BUTTON\.fitInset, 2, \{ maxH: XS_BUTTON\.h - XS_BUTTON\.boxInsetH \}/,

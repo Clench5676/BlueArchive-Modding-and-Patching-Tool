@@ -217,9 +217,10 @@ function cardTree(e) {
   // the glyphs
   const iconH = 64,
     iconW = e.releasedOnServer ? iconH / RECRUIT.ratio + 8 : 0;
-  const f = fitText(e.name, 50, 30, 430 - iconW);
-  const tw = glyphsOf(f.text, f.fs),
-    adv = Math.max(...f.text.split("\n").map((l) => advanceOf(l, f.fs)));
+  const nameStyle = NGUI.labelStyle(name.widgets[0]);
+  const f = fitText(e.name, 50, 30, 430 - iconW, 2, null, nameStyle);
+  const tw = glyphsOf(f.text, f.fs, nameStyle),
+    adv = Math.max(...f.text.split("\n").map((l) => advanceOf(l, f.fs, nameStyle)));
   const left = -(iconW + tw) / 2;
   Object.assign(name.widgets[0], { text: f.text, fontSize: f.fs, w_: adv + 4, h_: 60 * f.lines });
   name.pos[0] = left + iconW + adv / 2;
@@ -550,7 +551,7 @@ async function buildFrame(my) {
   if (searching && searchEl) query = searchEl.value;
   const host = $("student-list");
   const next = document.createElement("div");
-  const lay = toolbarLayout(view);
+  const lay = toolbarLayout(view, { collection: layouts.collection });
   const t = frameTree(lay);
   await Promise.all([
     NGUI.render(find(t, "BG"), next, { scale: S, origin: [960, 540], rootPath: "BG" }),

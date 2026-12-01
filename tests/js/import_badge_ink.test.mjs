@@ -38,7 +38,7 @@ const NGUI = await import("../../src/bmpt/web/js/ui/ngui.js");
 const { importArtwork, loadImportLayouts, ROW_SCALE } = await import("../../src/bmpt/web/js/mods/import-layout.js");
 const { STATES } = await import("../../src/bmpt/web/js/mods/import-state.js");
 
-const { find, fontSizeFor, inkBand, inkReference, LINE_PITCH } = NGUI;
+const { find, inkBand, inkReference, LINE_PITCH } = NGUI;
 const prefabs = makeImportLayouts();
 const layouts = await loadImportLayouts({
   layout: async (name) => prefabs[name],
@@ -62,7 +62,7 @@ function inkOffset(tree) {
     label = textOf(node),
     bg = find(status, "Bg");
   const lines = String(label.text).split("\n"),
-    px = fontSizeFor(label.text, label.fontSize),
+    px = label.fontSize,
     reference = inkReference(label.text);
   const band = inkBand(reference ? lines.map(() => reference).join("\n") : label.text, px);
   const inkDown = (lines.length * px * LINE_PITCH) / 2 + (band.top + band.bottom) / 2; // below the label's top
@@ -141,11 +141,11 @@ test("the correction is the distance between the ink's centre and the background
   const groupsText = (n, locale) => missingLabel(n === 1 ? "groupsOne" : "groups", { n }, locale);
   const chooseSize = (art) => art.controlSize(missingLabel("choose", {}, document.documentElement.lang), CHOOSE.scale);
   const MISSING_STRINGS = Object.fromEntries(LOCALES.map((locale) => [locale, webui(locale).import.missing]));
-  const { find, fontSizeFor, glyphWidth, LINE_PITCH } = NGUI;
+  const { find, glyphWidth, LINE_PITCH } = NGUI;
 
   const lines = (value) => String(value).split("\n");
   const widest = (value, fs) => Math.max(...lines(value).map((line) => glyphWidth(line, fs)));
-  const stack = (value, fs) => lines(value).length * fontSizeFor(value, fs) * LINE_PITCH;
+  const stack = (value, fs) => lines(value).length * fs * LINE_PITCH;
   // the artwork on the stand-in prefabs, with the selection outlines a row needs (as loadImportLayouts reads them)
   const prefabs = proof?.prefabs || makeImportLayouts();
   const layouts = await loadImportLayouts({
@@ -286,7 +286,7 @@ test("the correction is the distance between the ink's centre and the background
             label = textOf(node),
             bg = find(status, "Bg");
           const n = lines(label.text).length,
-            px = fontSizeFor(label.text, label.fontSize),
+            px = label.fontSize,
             reference = NGUI.inkReference(label.text);
           const band = NGUI.inkBand(reference ? Array(n).fill(reference).join("\n") : label.text, px);
           const inkY = status.pos[1] + node.pos[1] - ((n * px * LINE_PITCH) / 2 + (band.top + band.bottom) / 2);
@@ -303,7 +303,7 @@ test("the correction is the distance between the ink's centre and the background
   // bottom
   const inkOf = (node) => {
     const w = textOf(node),
-      px = fontSizeFor(w.text, w.fontSize),
+      px = w.fontSize,
       half = (lines(w.text).length * px * LINE_PITCH) / 2,
       band = NGUI.inkBand(w.text, px);
     return { top: node.pos[1] - (half + band.top), bottom: node.pos[1] - (half + band.bottom) };
@@ -444,7 +444,7 @@ test("the correction is the distance between the ink's centre and the background
   // y (up) of the reference centre of a label's first line, whose lines fill the top of its box (pivots 0 to 2)
   const firstLineCentre = (node) => {
     const w = textOf(node),
-      px = fontSizeFor(w.text, w.fontSize);
+      px = w.fontSize;
     return node.pos[1] - ((px * LINE_PITCH) / 2 - NGUI.inkShift(lines(w.text)[0], px, { reference: true }));
   };
   const backgroundCentre = (status) => {
@@ -738,10 +738,7 @@ test("the correction is the distance between the ink's centre and the background
       assert.equal(label.text, caption);
       assert.equal(lines(label.text).length, 1);
       assert.ok(!label.ellipsis);
-      assert.ok(
-        Math.abs(fontSizeFor(caption, label.fontSize) * sy * ly - fontSizeFor(caption, ROW_TEXT_SIZE) * ROW_SCALE) <=
-          0.01,
-      );
+      assert.ok(Math.abs(label.fontSize * sy * ly - ROW_TEXT_SIZE * ROW_SCALE) <= 0.01);
       assert.ok(
         widest(label.text, label.fontSize) * node.scale[0] <= body.w_ - 2 * CONTROL.buttonXS.pad + 1e-9,
         "CONTROL.buttonXS.pad each side",
@@ -756,9 +753,8 @@ test("the correction is the distance between the ink's centre and the background
       assert.ok(Math.abs(body.h_ * sy - height) <= 0.01);
       assert.ok(Math.abs(body.w_ * sx - control.width) <= 0.01);
       const reference = NGUI.inkReference(caption),
-        band = NGUI.inkBand(reference || caption, fontSizeFor(caption, label.fontSize));
-      const ink =
-        node.pos[1] - ((fontSizeFor(caption, label.fontSize) * LINE_PITCH) / 2 + (band.top + band.bottom) / 2) * ly;
+        band = NGUI.inkBand(reference || caption, label.fontSize);
+      const ink = node.pos[1] - ((label.fontSize * LINE_PITCH) / 2 + (band.top + band.bottom) / 2) * ly;
       const borders = ui.atlasIndex().Common.Common_Btn_BG;
       const faceCentre = (borders.borderBottom - borders.borderTop) / 2;
       assert.ok(Math.abs((ink - faceCentre) * sy) <= 0.5, `${locale}: ${ink * sy} px off centre`);

@@ -1569,7 +1569,7 @@ test("long portrait and memorial lobby names only resize their own info cell in 
   ];
   const cell = (path) =>
     walk(hosts.ngui).find((el) => el.dataset.path?.endsWith(`${INFO}/Status/${path}`) && el.style.fontSize);
-  const size = (str, fs) => `${((NGUI.fontSizeFor(str, fs) * 1920) / 2960).toFixed(2)}px`;
+  const size = (str, fs) => `${((fs * 1920) / 2960).toFixed(2)}px`;
   try {
     for (const lang of ["en-US", "zh-CN", "zh-TW", "ja-JP", "ko-KR", "th-TH"]) {
       setStrings(
@@ -3942,11 +3942,7 @@ test("the Show in Finder button's caption and folder icon are placed by the expl
       const label = at("Status/Btn_Up_Wrapper/Btn_Up/Label_Locale"),
         folder = at("Status/Btn_Up_Wrapper/Btn_Up/Folder");
       assert.equal(label.textContent, expected.text, `${lang}: the caption`);
-      assert.equal(
-        label.style.fontSize,
-        `${(NGUI.fontSizeFor(expected.text, expected.fs) * (1920 / 2960)).toFixed(2)}px`,
-        `${lang}: its size`,
-      );
+      assert.equal(label.style.fontSize, `${(expected.fs * (1920 / 2960)).toFixed(2)}px`, `${lang}: its size`);
       assert.equal(folder?.dataset.tex, "svg:folder", `${lang}: the folder icon`);
       Detail.hide();
     }
@@ -4109,10 +4105,7 @@ test("alt chips are 272 x 72 with the caption at 40 down to 28, the second colum
     const caption = walk(hosts["ngui-chips"]).find(
       (e) => /\/Chip_[^/]+\/Label\/Text$/.test(e.dataset.path || "") && e.textContent,
     );
-    assert.ok(
-      Math.abs(parseFloat(caption.style.fontSize) - NGUI.fontSizeFor(caption.textContent, CHIP.fs) * S) < 0.02,
-      "caption size 40",
-    );
+    assert.ok(Math.abs(parseFloat(caption.style.fontSize) - CHIP.fs * S) < 0.02, "caption size 40");
     const source = readFileSync(
       new URL("../../src/bmpt/web/js/detail/detail-chips.js", import.meta.url),
       "utf8",

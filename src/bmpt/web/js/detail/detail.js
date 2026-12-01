@@ -85,12 +85,12 @@ export const { node, sprite, label, find, rect } = NGUI;
 export const fitText = (...a) => NGUI.fitText(...a);
 // fitText for a box: where nothing fits from fsMin up (fitText then gives up on one line at fsMin - 8, however wide),
 // the same again from smaller sizes, down to 60 % of fsMin
-export function fitIn(str, fsMax, fsMin, maxW, maxLines = 2) {
-  let f = fitText(str, fsMax, fsMin, maxW, maxLines),
+export function fitIn(str, fsMax, fsMin, maxW, maxLines = 2, style = null) {
+  let f = fitText(str, fsMax, fsMin, maxW, maxLines, null, style),
     min = fsMin;
   while (f.lines === 1 && f.fs < min && min - 8 >= fsMin * 0.6) {
     min -= 8;
-    f = fitText(str, min + 6, min, maxW, maxLines);
+    f = fitText(str, min + 6, min, maxW, maxLines, null, style);
   }
   return f;
 }

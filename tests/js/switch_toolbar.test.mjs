@@ -68,7 +68,7 @@ for (const locale of ORDER)
       for (const f of lay.segLabels) {
         for (const line of f.text.split("\n"))
           assert.ok(NGUI.glyphWidth(line, f.fs) <= lay.segW - 26 + 1e-9, `${locale}: ${f.text}`);
-        assert.ok(f.lines * NGUI.fontSizeFor(f.text, f.fs) * NGUI.LINE_PITCH <= 96 + 1e-9);
+        assert.ok(f.lines * f.fs * NGUI.LINE_PITCH <= 96 + 1e-9);
       }
       // the sort button is as wide as its longest key, whichever is shown, and holds its caption
       assert.ok(lay.sortW >= 300);

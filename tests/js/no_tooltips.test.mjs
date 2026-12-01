@@ -63,8 +63,9 @@ test("hit targets and NGUI labels retain accessible names without hover titles o
         .split(" ")
         .map(parseFloat);
     const scale = 1920 / 2960,
-      fs = NGUI.fontSizeFor("Long value", 40) * scale;
-    const required = ((1.45 - 1.15) * fs) / 2 + 3 * scale;
+      fs = 40 * scale;
+    const { FONT_ASCENT, FONT_DESCENT } = await import("../../src/bmpt/web/js/ui/page-font.js");
+    const required = ((FONT_ASCENT + FONT_DESCENT - 1.15) * fs) / 2 + 3 * scale;
     assert.ok(
       pads[0] >= required - 1e-8 && pads[2] >= required - 1e-8,
       "the actual ellipsis canvas must include descenders and the prefab outline",

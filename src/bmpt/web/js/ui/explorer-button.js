@@ -2,7 +2,7 @@
 // .../1_NormalInfo/Status/Btn_Up_Wrapper/Btn_Up): the prefab's inclined body, 200 wide and 180 high, with the
 // folder icon over the caption. The caption takes up to three lines inside the body at the largest size from the
 // prefab's range (32 down to 26) that fits, before it shrinks.
-import { fitGroup, fontSizeFor, LINE_PITCH } from "./ngui.js";
+import { fitGroup, LINE_PITCH } from "./ngui.js";
 import { TAN10 } from "../core/util.js";
 
 // The body (BG (1)) in the button's own units, y up: centred at -6.3, 180 high.
@@ -26,7 +26,7 @@ export function explorerLayout(caption) {
   const [fit] = fitGroup([caption], CAPTION.fsMax, CAPTION.fsMin, CAPTION.room, CAPTION.maxLines, { maxH: BAND });
   const lines = Math.min(3, Math.max(1, fit.lines)),
     slant = (y) => BODY.x + y * TAN10;
-  const height = Math.max(40 * lines, lines * fontSizeFor(fit.text, fit.fs) * LINE_PITCH);
+  const height = Math.max(40 * lines, lines * fit.fs * LINE_PITCH);
   return {
     text: fit.text,
     fs: fit.fs,

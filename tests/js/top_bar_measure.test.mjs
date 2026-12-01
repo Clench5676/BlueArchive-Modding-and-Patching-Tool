@@ -12,7 +12,7 @@ test("caption measurement retains shaping and trailing spacing outside the compa
           probe;
         const shapedWidth = [...text].length * 15.2 + 1; // includes the browser's last spacing advance
         const style = {
-          fontFamily: '"RHR Latin", "Thonburi", sans-serif',
+          fontFamily: '"BMPT Latin", "Thonburi", sans-serif',
           fontSize: "26px",
           fontWeight: "500",
           letterSpacing: "1px",

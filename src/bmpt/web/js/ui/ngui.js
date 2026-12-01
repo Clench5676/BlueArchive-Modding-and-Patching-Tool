@@ -18,8 +18,8 @@ import {
   GLYPH_LIFT,
   LATIN_LIFT,
   isLatin,
-  fontSizeFor,
   measureCtx,
+  normalWeight,
   fontStack,
   glyphWidth,
   fitText,
@@ -28,7 +28,7 @@ import {
 } from "./ngui-text.js";
 // The text functions stay part of the renderer's API (NGUI.fitGroup and the like).
 export {
-  fontSizeFor,
+  normalWeight,
   textWidth,
   glyphWidth,
   fitText,
@@ -42,6 +42,7 @@ export {
   fitLabels,
   fitLabel,
   labelStyle,
+  sharedStyle,
 } from "./ngui-text.js";
 
 const PIVX = [0, 0.5, 1, 0, 0.5, 1, 0, 0.5, 1];
@@ -720,7 +721,7 @@ export async function render(tree, host, opts = {}) {
       const align =
         // biome-ignore lint/suspicious/noSparseArray: NGUI's alignment enum starts at 1
         [, "left", "center", "right", "justify"][w.align] || ["left", "center", "right"][(w.pivot ?? 4) % 3];
-      const fs = fontSizeFor(text, w.fontSize || 40) * sy * S,
+      const fs = (w.fontSize || 40) * sy * S,
         style = labelStyle(w);
       // A gradient fills the glyphs with a clipped background, so the fill is transparent: the effect is drawn by
       // a copy of the text behind it instead of the label's own text-shadow, which would show through.
@@ -748,7 +749,7 @@ export async function render(tree, host, opts = {}) {
       const textBox = (layer) => {
         const span = document.createElement("span");
         if (w.ellipsis) {
-          measureCtx.font = `${style?.weight ?? 500} ${fs}px ${fontStack()}`;
+          measureCtx.font = `${style?.weight ?? normalWeight(w.lang)} ${fs}px ${fontStack()}`;
           const distance = (w.effectDistance || [0, 0]).map((v) => v * sy * S);
           const pad = labelClipPadding({ ...w, effectDistance: distance }, fs, measureCtx.measureText(text));
           Object.assign(span.style, {
@@ -949,7 +950,7 @@ function tierTag({ el, path, w, h, kind }, z, inks, S) {
     const lines = textEl.textContent.split("\n"),
       fs = tw.fontSize || 40;
     const inkW = glyphWidth(textEl.textContent, fs, labelStyle(tw)) * sx * S,
-      inkH = lines.length * fontSizeFor(textEl.textContent, fs) * LINE_PITCH * sy * S;
+      inkH = lines.length * fs * LINE_PITCH * sy * S;
     const align =
       // biome-ignore lint/suspicious/noSparseArray: NGUI's alignment enum starts at 1
       [, "left", "center", "right", "justify"][tw.align] || ["left", "center", "right"][(tw.pivot ?? 4) % 3];

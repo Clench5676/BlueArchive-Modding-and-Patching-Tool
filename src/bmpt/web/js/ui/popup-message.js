@@ -242,7 +242,7 @@ export function plainMessage(
         w: frame.w - 2 * SPACE.xxxl,
         h: heading.h,
       },
-      NGUI.fontSizeFor(heading.text, heading.fs),
+      heading.fs,
     ),
   );
   if (dismissable) {
@@ -303,7 +303,7 @@ export function plainMessage(
       ],
       { x: x + indent, y: y + (plain ? r.gap || 0 : 0), w: w - indent, gap: SPACE.m, justify: "center" },
     ).boxes;
-    const p = styleBox(el("p", "", f.text), parts[0], NGUI.fontSizeFor(f.text, f.fs));
+    const p = styleBox(el("p", "", f.text), parts[0], f.fs);
     content.appendChild(p);
     if (plain && r.marker)
       content.appendChild(
@@ -313,16 +313,16 @@ export function plainMessage(
             x: parts[0].x - (r.markerGap ?? f.fs),
             y: parts[0].y,
             w: r.markerGap ?? f.fs,
-            h: NGUI.fontSizeFor(f.text, f.fs) * NGUI.LINE_PITCH,
+            h: f.fs * NGUI.LINE_PITCH,
           },
-          NGUI.fontSizeFor(f.text, f.fs),
+          f.fs,
         ),
       );
     if (r.button) {
       const b = styleBox(
         button(bf.text, () => r.button.fn?.({ close: finish }), `line${i}`, "plain-line-button"),
         parts[1],
-        NGUI.fontSizeFor(bf.text, bf.fs),
+        bf.fs,
       );
       b.setAttribute("aria-label", r.button.label);
       content.appendChild(b);
@@ -331,7 +331,7 @@ export function plainMessage(
       const b = styleBox(
         button(m.bf.text, () => m.button.fn?.({ close: finish }), `line${i}_${k + 1}`, "plain-line-button"),
         parts[2 + k],
-        NGUI.fontSizeFor(m.bf.text, m.bf.fs),
+        m.bf.fs,
       );
       b.setAttribute("aria-label", m.button.label);
       content.appendChild(b);
@@ -353,9 +353,7 @@ export function plainMessage(
     check.setAttribute("role", "checkbox");
     check.setAttribute("aria-checked", String(state.checked));
     check.setAttribute("aria-label", state.label);
-    box.appendChild(
-      styleBox(check, layout.checkBox, NGUI.fontSizeFor(layout.checkCaption.text, layout.checkCaption.fs)),
-    );
+    box.appendChild(styleBox(check, layout.checkBox, layout.checkCaption.fs));
   }
   const actions = buttons?.length
     ? buttons
@@ -385,7 +383,7 @@ export function plainMessage(
       const b = styleBox(
         button(fits[i].text, () => finish(action.value), action.value),
         boxes[i],
-        NGUI.fontSizeFor(fits[i].text, fits[i].fs),
+        fits[i].fs,
       );
       b.style.padding = `0 ${control.pad * S}px`;
       b.setAttribute("aria-label", action.label);

@@ -206,9 +206,10 @@ function sliderTree(name, y, title, f, titleW = 360) {
   const t = clone(layout.slider);
   t.name = name;
   t.pos = [0, y];
-  Object.assign(find(t, "Label_Locale_OptionTitle").widgets[0], {
+  const titleLabel = find(t, "Label_Locale_OptionTitle").widgets[0];
+  Object.assign(titleLabel, {
     text: title,
-    fontSize: fitText(title, 50, 34, titleW).fs,
+    fontSize: fitText(title, 50, 34, titleW, 2, null, NGUI.labelStyle(titleLabel)).fs,
     w_: titleW + 20,
   });
   find(t, "SlideBg/Thumb").pos[0] = -316 + 632 * f;
@@ -219,7 +220,11 @@ function sliderTree(name, y, title, f, titleW = 360) {
 function sliderRow(name, y, title, value, muted) {
   const t = sliderTree(name, y, title, value / 100);
   const mute = find(t, "Label_Mute");
-  Object.assign(mute.widgets[0], { text: T("settings.mute"), fontSize: fitText(T("settings.mute"), 50, 34, 180).fs });
+  const muteLabel = mute.widgets[0];
+  Object.assign(muteLabel, {
+    text: T("settings.mute"),
+    fontSize: fitText(T("settings.mute"), 50, 34, 180, 2, null, NGUI.labelStyle(muteLabel)).fs,
+  });
   find(mute, "Icon").active = !!muted;
   return {
     tree: t,
@@ -267,16 +272,21 @@ function frameTree() {
   const template = find(popup, "Game");
   popup.children = popup.children.filter((c) => keep.has(c.name));
   const titleNode_ = find(popup, "Base/BG/Label_Title_Locale");
-  const tf = fitText(T("settings.title"), 72, 52, 1000);
+  const titleStyle = NGUI.labelStyle(titleNode_.widgets[0]);
+  const tf = fitText(T("settings.title"), 72, 52, 1000, 2, null, titleStyle);
   Object.assign(titleNode_.widgets[0], { text: tf.text, fontSize: tf.fs, w_: 1100 });
-  find(titleNode_, "Line").widgets[0].w_ = glyphsOf(tf.text, tf.fs) + 14;
-  // the tabs' captions share one size
+  find(titleNode_, "Line").widgets[0].w_ = glyphsOf(tf.text, tf.fs, titleStyle) + 14;
+  // the tabs' captions share one size, measured in the weight and spacing of both states' labels
+  const tabStyle = NGUI.sharedStyle(
+    ["Tab_On", "Tab_Off"].map((state) => find(template, `${state}/Label_Locale`)?.widgets?.[0]),
+  );
   const tabFits = NGUI.fitGroup(
     TABS.map((id) => T(`settings.tab.${id}`)),
     56,
     40,
     300,
     2,
+    tabStyle ? { style: TABS.map(() => tabStyle) } : {},
   );
   TABS.forEach((id, i) => {
     const n = clone(template);

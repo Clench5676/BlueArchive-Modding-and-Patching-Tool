@@ -558,7 +558,7 @@ test("fitting message lines together keeps the size floor and all text when extr
   // this message is taller than the scroll cap (about 1800 units of lines): its lines are in the scrolling list
   assert.ok(walk(dialog).some((e) => e.className === "popup-cards"));
   const lines = [0, 1].map((i) => walk(dialog).find((e) => e.dataset.path === `Lines/Line_${i}`));
-  const size = `${(NGUI.fontSizeFor(text, 40) * S).toFixed(2)}px`; // POPUP_TYPE.text's floor
+  const size = `${(40 * S).toFixed(2)}px`; // POPUP_TYPE.text's floor
   assert.equal(lines[0].style.fontSize, size);
   assert.equal(lines[1].style.fontSize, size);
   assert.ok(lines[1].textContent.split("\n").length > 4);
@@ -795,7 +795,7 @@ test("shared message sizes and scrolling preserve complete paths with and withou
     const area = walk(dialog).find((el) => el.className === "popup-cards");
     const prefix = boxed ? "Row" : "Line";
     const rows = [0, 1, 2].map((i) => walk(area).find((el) => el.dataset.path === `Lines/${prefix}_${i}`));
-    const size = `${(NGUI.fontSizeFor(path, boxed ? 26 : 40) * S).toFixed(2)}px`;
+    const size = `${((boxed ? 26 : 40) * S).toFixed(2)}px`;
     assert.equal(rows[0].style.fontSize, size);
     assert.equal(rows[1].style.fontSize, size);
     assert.equal(rows[1].textContent.replaceAll("\n", ""), path);
@@ -3911,7 +3911,7 @@ test("release notes draw their Markdown in the UI language: headings larger, ite
       await drawn(dialog, "page");
       const lines = walk(dialog).filter((e) => /^Lines\/Line_\d+$/.test(e.dataset.path || ""));
       const marks = walk(dialog).filter((e) => /^Lines\/Mark_\d+$/.test(e.dataset.path || ""));
-      const size = (e) => parseFloat(e.style.fontSize) / S / NGUI.fontSizeFor(e.textContent || "x", 1);
+      const size = (e) => parseFloat(e.style.fontSize) / S;
       assert.ok(marks.length >= 6 && lines.length > marks.length, `${lang}: lines and bullets drawn`);
       assert.equal(scriptOf(lines.map((e) => e.textContent).join("")), script, `${lang}: one language only`);
       for (const e of lines) assert.doesNotMatch(e.textContent, /^#|\*\*|<!--|^---/, `${lang}: no Markdown marks`);
@@ -3955,7 +3955,7 @@ test("release notes use one type size on every line: short, wrapped, long and un
   (await drawn(consent, "notes")).click();
   await drawn(dialog, "page");
   const drawnLines = lines.map((text, i) => walk(dialog).find((e) => e.dataset.path === `Lines/Line_${i}`));
-  const sizes = drawnLines.map((e, i) => parseFloat(e.style.fontSize) / S / NGUI.fontSizeFor(lines[i] || "x", 1));
+  const sizes = drawnLines.map((e, i) => parseFloat(e.style.fontSize) / S);
   assert.ok(drawnLines[2].textContent.includes("\n"), "the line just over the width wraps");
   assert.ok(
     drawnLines[lines.indexOf(longest)].textContent.split("\n").length > 4,
@@ -4010,7 +4010,7 @@ test("release-note button captions fit the resized UIPopup_Sort branches in all 
             const scale = Math.min(width / 1920, height / 1080) * (1920 / 2960) * child.scale[0] * density;
             assert.ok(NGUI.glyphWidth(w.text, w.fontSize) * scale <= room * scale + 1e-9, `${lang}: width`);
             assert.ok(
-              lines.length * NGUI.fontSizeFor(w.text, w.fontSize) * NGUI.LINE_PITCH * scale <= caption.h * scale + 1e-9,
+              lines.length * w.fontSize * NGUI.LINE_PITCH * scale <= caption.h * scale + 1e-9,
               `${lang}: height`,
             );
           }
@@ -4033,7 +4033,7 @@ test("the update offer's captions wrap before they shrink, share one size and fi
     return (
       lines.length <= 2 &&
       lines.every((line) => NGUI.glyphWidth(line, w.fontSize) * scale <= W * scale + 1e-9) &&
-      lines.length * NGUI.fontSizeFor(w.text, w.fontSize) * NGUI.LINE_PITCH * scale <= H * scale + 1e-9
+      lines.length * w.fontSize * NGUI.LINE_PITCH * scale <= H * scale + 1e-9
     );
   };
   try {
@@ -4572,10 +4572,7 @@ test("source cards use the state badge and fitted locale caption in every picker
             assert.equal(text.fontSize, caption.fontSize);
             assert.deepEqual([text.w_, text.h_, text.color], [caption.labelWidth, 52, "#7a4800/1.00"]);
             assert.ok(NGUI.glyphWidth(text.text, text.fontSize) <= text.w_);
-            assert.ok(
-              NGUI.fontSizeFor(text.text, text.fontSize) * NGUI.LINE_PITCH <=
-                NGUI.find(frame, `${prefix}Badge`).widgets[0].h_,
-            );
+            assert.ok(text.fontSize * NGUI.LINE_PITCH <= NGUI.find(frame, `${prefix}Badge`).widgets[0].h_);
             assert.ok(
               !treeWalk(tree).some((n) =>
                 n.widgets.some((w) => w.sprite?.includes("Check") || w.sprite === "Card_Ability_Select_Line_Icon"),
@@ -4665,10 +4662,7 @@ test("shipped text-only tours use one fitted message frame in every locale, wind
             w = node.widgets[0];
           assert.equal(w.text.replace(/\s/g, ""), original.replace(/\s/g, ""));
           assert.ok(w.fontSize >= (path === "FeatureTitle" ? 44 : 40), `${lang}: ${path} font floor`);
-          assert.ok(
-            w.text.split("\n").length * NGUI.fontSizeFor(w.text, w.fontSize) * NGUI.LINE_PITCH <= w.h_,
-            `${lang}: ${path} text height`,
-          );
+          assert.ok(w.text.split("\n").length * w.fontSize * NGUI.LINE_PITCH <= w.h_, `${lang}: ${path} text height`);
           assert.ok(node.pos[1] + w.h_ / 2 < previousBottom, `${lang}: ${path} clears the preceding text`);
           previousBottom = node.pos[1] - w.h_ / 2;
           for (const [width, height] of [
@@ -6492,7 +6486,7 @@ for (const lang of LOCALE_LIST)
             for (const line of label.text.split("\n"))
               assert.ok(NGUI.glyphWidth(line, label.fontSize) <= label.w_, `${lang} ${key}: inside its label box`);
             assert.ok(
-              label.text.split("\n").length * label.fontSize * 1.15 * NGUI.fontSizeFor(label.text, 1) <= label.h_,
+              label.text.split("\n").length * label.fontSize * 1.15 <= label.h_,
               `${lang} ${key}: the lines fit the box's height`,
             );
             // the text keeps clear of the button
@@ -6925,7 +6919,7 @@ for (const lang of LOCALE_LIST)
                     r[1] + r[3] <= chip[1] + chip[3] + 0.02,
                   `${what}: chip ${i}'s caption inside it`,
                 );
-                assert.ok(fs <= NGUI.fontSizeFor(el.textContent, tier.fs) * S + 0.02, `${what}: chip ${i} at ${fs}`);
+                assert.ok(fs <= tier.fs * S + 0.02, `${what}: chip ${i} at ${fs}`);
               }
             });
             // the chips never overlap the name: beside it on its line, or under it
@@ -7024,7 +7018,7 @@ test("the startup Spine notice wraps inside UIPopup_Sort at message sizes in eve
       if (NGUI.glyphWidth(notice, line.fontSize) > line.w_)
         assert.ok(line.text.includes("\n"), `${lang} wraps when needed`);
       assert.ok(line.fontSize >= 40 && line.fontSize <= 48, `${lang} message size ${line.fontSize}`);
-      assert.ok(line.text.split("\n").length * NGUI.fontSizeFor(line.text, line.fontSize) * NGUI.LINE_PITCH <= line.h_);
+      assert.ok(line.text.split("\n").length * line.fontSize * NGUI.LINE_PITCH <= line.h_);
       const caption = NGUI.find(ok, "Label_Locale").widgets[0];
       assert.equal(caption.text.replace(/\s/g, ""), ui.picker.ok.replace(/\s/g, ""));
       assert.ok(caption.fontSize >= Popup.FOOTER[Popup.FOOTER_DEFAULT].caption.fsMin);
@@ -7144,10 +7138,7 @@ for (const lang of LOCALE_LIST)
           assert.ok(label.text.split("\n").length <= 2);
           for (const line of label.text.split("\n"))
             assert.ok(NGUI.glyphWidth(line, label.fontSize) <= label.w_ + 1e-9);
-          assert.ok(
-            label.text.split("\n").length * NGUI.fontSizeFor(label.text, label.fontSize) * NGUI.LINE_PITCH <=
-              range.h + 1e-9,
-          );
+          assert.ok(label.text.split("\n").length * label.fontSize * NGUI.LINE_PITCH <= range.h + 1e-9);
         });
       }
     } finally {

@@ -165,9 +165,7 @@ for (const locale of LOCALES)
           );
           for (const line of cw.text.split("\n"))
             assert.ok(NGUI.glyphWidth(line, cw.fontSize) <= cw.w_ + 1e-9, `${locale}: ${line}`);
-          assert.ok(
-            cw.text.split("\n").length * NGUI.fontSizeFor(cw.text, cw.fontSize) * NGUI.LINE_PITCH <= cw.h_ + 1e-9,
-          );
+          assert.ok(cw.text.split("\n").length * cw.fontSize * NGUI.LINE_PITCH <= cw.h_ + 1e-9);
         }
       }
       const line0 = child(nodes, "RL_0"),
@@ -274,7 +272,7 @@ function assertRows({
         `${name}: ${JSON.stringify(line)} wider than its room`,
       );
     assert.ok(
-      shown.length * NGUI.fontSizeFor(vw.text, vw.fontSize) * NGUI.LINE_PITCH <= vw.h_ + 1e-9,
+      shown.length * vw.fontSize * NGUI.LINE_PITCH <= vw.h_ + 1e-9,
       `${name}: the lines taller than their label ${JSON.stringify(vw.text)} ${vw.fontSize} ${vw.h_}`,
     );
     // the caption, when the row has one, stands left of the value and inside the row

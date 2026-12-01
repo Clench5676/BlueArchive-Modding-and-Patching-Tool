@@ -146,31 +146,34 @@ test("ellipsis labels keep their clip on both layers and measure with the label'
   fonts.length = 0;
   const plain = await draw(label({ ellipsis: true }), 1);
   assert.equal(plain.children[0].textContent, "Library");
-  assert.ok(fonts.every((f) => f.startsWith("500 ")));
+  // the page is English: its plain weight is Regular
+  assert.ok(fonts.every((f) => f.startsWith("400 ")));
 });
 
 test("textWidth adds spacing after every character and measures bold in its weight", () => {
   const plain = NGUI.textWidth("Library", 40);
-  assert.equal(plain, 7 * 20 * 1.12);
-  assert.equal(NGUI.textWidth("Library", 40, { weight: 500, spacing: -2 }), plain - 14);
+  assert.equal(plain, 7 * 20);
+  assert.equal(NGUI.textWidth("Library", 40, { weight: 400, spacing: -2 }), plain - 14);
   assert.equal(NGUI.textWidth("Library", 40, { weight: 700, spacing: 0 }), plain * 1.1);
   // user-perceived characters: a base letter with its combining mark takes one spacing
-  assert.equal(NGUI.textWidth("é", 40, { weight: 500, spacing: -2 }) + 2, NGUI.textWidth("é", 40));
+  assert.equal(NGUI.textWidth("é", 40, { weight: 400, spacing: -2 }) + 2, NGUI.textWidth("é", 40));
   assert.equal(NGUI.labelStyle({}), null);
   assert.deepEqual(NGUI.labelStyle({ bold: true }), { weight: 700, spacing: 0 });
-  assert.deepEqual(NGUI.labelStyle({ spacingX: -1 }), { weight: 500, spacing: -1 });
+  assert.deepEqual(NGUI.labelStyle({ spacingX: -1 }), { weight: 400, spacing: -1 });
+  // a label in another language takes that language's plain weight
+  assert.deepEqual(NGUI.labelStyle({ spacingX: -1, lang: "zh-CN" }), { weight: 500, spacing: -1 });
 });
 
 test("fitLabel measures a label in its weight and spacing; a plain label fits as fitText", () => {
   const text = "Mods to Update";
-  const plain = NGUI.fitLabel(label(), text, 40, 30, 280, 1);
-  assert.deepEqual(plain, NGUI.fitText(text, 40, 30, 280, 1));
-  const bold = NGUI.fitLabel(label({ bold: true }), text, 40, 30, 280, 1);
+  const plain = NGUI.fitLabel(label(), text, 40, 30, 250, 1);
+  assert.deepEqual(plain, NGUI.fitText(text, 40, 30, 250, 1));
+  const bold = NGUI.fitLabel(label({ bold: true }), text, 40, 30, 250, 1);
   assert.ok(bold.fs < plain.fs, `${bold.fs} < ${plain.fs}`);
-  const tight = NGUI.fitLabel(label({ spacingX: -3 }), text, 40, 30, 280, 1);
+  const tight = NGUI.fitLabel(label({ spacingX: -3 }), text, 40, 30, 250, 1);
   assert.ok(tight.fs > plain.fs, `${tight.fs} > ${plain.fs}`);
   // the measured width matches what the element draws: glyphs plus spacing per character
-  assert.ok(NGUI.textWidth(text, tight.fs, { weight: 500, spacing: -3 }) <= 280);
+  assert.ok(NGUI.textWidth(text, tight.fs, { weight: 400, spacing: -3 }) <= 250);
 });
 
 test("fitLabels measures each label in its own style and leaves plain groups unchanged", () => {
@@ -181,7 +184,7 @@ test("fitLabels measures each label in its own style and leaves plain groups unc
   assert.ok(mixed[0].fs < plain[0].fs, "the bold label's width sets the shared size");
   assert.equal(mixed[0].fs, mixed[1].fs);
   // the style holds only while the group is fitted
-  assert.equal(NGUI.textWidth("Library", 40), 7 * 20 * 1.12);
+  assert.equal(NGUI.textWidth("Library", 40), 7 * 20);
 });
 
 test("the loading progress label takes its weight, spacing and gradient from the label at its place", () => {

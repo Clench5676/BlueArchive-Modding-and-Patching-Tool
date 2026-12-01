@@ -130,9 +130,9 @@ export function fitCards(names, lang = null) {
   return NGUI.fitGroup(names, CARD_TEXT.name.fs, CARD_TEXT.name.min, CARD_TEXT.w, 2, { lang, maxH: CARD_TEXT.room });
 }
 // a fitted text's height, NGUI's line pitch
-export const textHeight = (f) => NGUI.fontSizeFor(f.text, f.fs) * NGUI.LINE_PITCH * f.lines;
+export const textHeight = (f) => f.fs * NGUI.LINE_PITCH * f.lines;
 // its ink's height: the lines less the line pitch's spacing over the first and under the last line
-export const inkHeight = (f) => textHeight(f) - (NGUI.LINE_PITCH - 1) * NGUI.fontSizeFor(f.text, f.fs);
+export const inkHeight = (f) => textHeight(f) - (NGUI.LINE_PITCH - 1) * f.fs;
 // a card's text: { name, nameY } from the card's centre. A group's card: its name's fit (`fit`, shared with the
 // siblings), centred. The playing group's card: the playing action's name (`playing`) alone, at the siblings' size
 // or smaller, centred unless its first line would reach under the check.

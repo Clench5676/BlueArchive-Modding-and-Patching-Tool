@@ -130,7 +130,7 @@ BMPT 所贡献代码的版权持有人（以下简称“BMPT 贡献者”）仅�
 使用了 [UnityPy](https://github.com/K0lb3/UnityPy)、[pywebview](https://github.com/r0x0r/pywebview)、
 [Spine Runtimes](https://github.com/EsotericSoftware/spine-runtimes)（Spine Runtimes License）、
 [Three.js](https://threejs.org)（MIT）、
-[Resource Han Rounded](https://github.com/CyanoHao/Resource-Han-Rounded)（SIL OFL 1.1）、
+[Noto Sans](https://github.com/notofonts/noto-fonts)、[Noto Sans SC 与 TC](https://github.com/notofonts/noto-cjk)（SIL OFL 1.1）、
 [Pillow](https://python-pillow.github.io/)、[SpineAtlas](https://github.com/Rin-Wood/SpineAtlas)、
 [ttkbootstrap](https://github.com/israel-dryer/ttkbootstrap)、[tkinterdnd2](https://github.com/pmgagne/tkinterdnd2)、
 [toml](https://github.com/uiri/toml) 与 [Tap](https://github.com/swansonk14/typed-argument-parser)。

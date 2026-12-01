@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { LOCALES, installFitPage, text } from "./helpers/fit_canvas.mjs";
 
 const page = installFitPage();
-const { glyphWidth, fontSizeFor, LINE_PITCH } = await import("../../src/bmpt/web/js/ui/ngui.js");
+const { glyphWidth, LINE_PITCH } = await import("../../src/bmpt/web/js/ui/ngui.js");
 const { ACTION_DEFS, actionLabel, actionsOf, groupLabel, menuOf, parseClip, sectionLabel } = await import(
   "../../src/bmpt/web/js/detail/clip-names.js"
 );
@@ -306,7 +306,7 @@ function everyAction() {
 }
 const lines = (s) => String(s).split("\n");
 const widest = (s, fs) => Math.max(...lines(s).map((l) => glyphWidth(l, fs)));
-const tall = (f) => f.lines * fontSizeFor(f.text, f.fs) * LINE_PITCH;
+const tall = (f) => f.lines * f.fs * LINE_PITCH;
 
 for (const locale of LOCALES)
   test(`the action list's text fits its widgets in ${locale}`, () => {

@@ -13,11 +13,11 @@ const NGUI = await import("../../src/bmpt/web/js/ui/ngui.js");
 const { importArtwork } = await import("../../src/bmpt/web/js/mods/import-layout.js");
 const { S } = await import("../../src/bmpt/web/js/core/util.js");
 
-const { find, fontSizeFor, glyphWidth, LINE_PITCH } = NGUI;
+const { find, glyphWidth, LINE_PITCH } = NGUI;
 const lines = (value) => String(value).split("\n");
 const widest = (value, fs) => Math.max(...lines(value).map((line) => glyphWidth(line, fs)));
 // the box the lines take, at NGUI's pitch
-const stack = (value, fs) => lines(value).length * fontSizeFor(value, fs) * LINE_PITCH;
+const stack = (value, fs) => lines(value).length * fs * LINE_PITCH;
 const artwork = () => importArtwork({ ...NGUI, translate: (key) => key }, makeImportLayouts());
 
 // --- the Import State filter's caption (Items SortBtn/Btn_Normal/Type_2/Text: 336 wide, 56, body 456 x 116) ---
@@ -159,7 +159,7 @@ test("a short name keeps the prefab's size on one line and a name that fits shri
     plate = (name) => find(art.banner(name, "Portrait"), "Label_Name").widgets[0];
   assert.deepEqual([plate("Airi").fontSize, plate("Airi").text], [104, "Airi"]);
   // one line fits between 72.8 and the prefab's size: it shrinks on one line rather than wrapping
-  const fits = nameOfWidth(1000, LATIN);
+  const fits = nameOfWidth(950, LATIN);
   assert.ok(glyphWidth(fits, 72.8) <= 1160, `${glyphWidth(fits, 72.8)}`);
   const middle = plate(fits);
   assert.equal(lines(middle.text).length, 1);
@@ -523,13 +523,13 @@ for (const locale of LOCALES)
 
 test("a break may follow an asterisk, in either width, and only there", () => {
   page.lang = "en-US";
-  const wrapped = NGUI.fitText("Shiroko*Terror", 36, 24, 190, 2);
+  const wrapped = NGUI.fitText("Shiroko*Terror", 36, 24, 175, 2);
   assert.equal(wrapped.text, "Shiroko*\nTerror");
   assert.equal(wrapped.fs, 24);
-  const full = NGUI.fitText("Shiroko＊Terror", 36, 24, 190, 2);
+  const full = NGUI.fitText("Shiroko＊Terror", 36, 24, 175, 2);
   assert.equal(full.text, "Shiroko＊\nTerror");
   // a star at the very start or end (a footnote mark) is not a break, and ordinary words keep wrapping at spaces
   assert.equal(NGUI.fitText("*Shiroko", 36, 24, 60, 2).text.replace(/\n/g, ""), "*Shiroko");
   assert.ok(!lines(NGUI.fitText("*Shiroko", 36, 24, 60, 2).text).includes("*"));
-  assert.equal(NGUI.fitText("Hoshino (Armed)", 36, 24, 190, 2).text, "Hoshino\n(Armed)");
+  assert.equal(NGUI.fitText("Hoshino (Armed)", 36, 24, 175, 2).text, "Hoshino\n(Armed)");
 });

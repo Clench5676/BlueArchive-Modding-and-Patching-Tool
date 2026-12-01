@@ -43,6 +43,7 @@ src/ba_modding_toolkit/locales/*TMP.json
 *.lnk
 *.ini
 *.txt
+!src/bmpt/web/fonts/OFL-*.txt
 
 # --- Build output (Nuitka, PyInstaller, packaging) ---
 /build/

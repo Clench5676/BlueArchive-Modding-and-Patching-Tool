@@ -703,7 +703,10 @@ test("the initial document uses a neutral system style before modules and locale
     /\.loading\.neutral \.loading-back \{ background: #000 !important; \}/,
     "the boot cover is black, never a light backdrop",
   );
-  assert.match(css, /\.loading-fallback \{[^}]*bottom: 44px[^}]*color: #8de4ff[^}]*"RHR"[^}]*text-stroke: 1px #fff/);
+  assert.match(
+    css,
+    /\.loading-fallback \{[^}]*bottom: 44px[^}]*color: #8de4ff[^}]*italic var\(--w\) 44px \/ 1 var\(--font\)[^}]*text-stroke: 1px #fff/,
+  );
 });
 
 for (const mode of ["scene", "wait", "task"])

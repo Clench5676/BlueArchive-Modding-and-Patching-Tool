@@ -1,4 +1,5 @@
 // Text effects of NGUI labels, and the label of the loading screen, in scaled CSS pixels.
+import { FONT_ASCENT, FONT_DESCENT, GLYPH_LIFT, LATIN_LIFT, isLatin } from "./page-font.js";
 
 /**
  * The CSS text-shadow of a label's NGUI effect (shadow or outline), in scaled CSS pixels. NGUI's effect
@@ -61,16 +62,14 @@ export function labelGradient(widget, color, pitch) {
 }
 
 /**
- * The distance from the bottom of a bottom-pivot label to its font baseline in ngui.js.
- * @param {string} text The label text; Latin-only text is drawn larger.
+ * The distance from the bottom of a bottom-pivot label to its font baseline in ngui.js: the descent of the 1.15
+ * line box (the font's descent less half the leading it lacks) and the lift ngui.js draws the text with.
+ * @param {string} text The label text; Latin-only text is lifted more.
  * @returns {number} The distance in NGUI units.
  */
 export function labelBaselineInset(text, fontSize) {
-  const latin =
-    !/[\u0e00-\u0e7f\u2e80-\u9fff\u3000-\u303f\uff00-\uffef\u3040-\u30ff\uac00-\ud7af\u1100-\u11ff\u3130-\u318f]/.test(
-      text,
-    );
-  return fontSize * (latin ? 1.12 : 1) * (0.29 + (1.15 - 1.45) / 2 + (latin ? 0.085 : 0.06) * 2);
+  const lift = isLatin(text) ? LATIN_LIFT : GLYPH_LIFT;
+  return fontSize * (FONT_DESCENT + (1.15 - FONT_ASCENT - FONT_DESCENT) / 2 + lift * 2);
 }
 
 /**
@@ -82,8 +81,8 @@ export function labelBaselineInset(text, fontSize) {
  * @returns {{top: number, bottom: number, left: number, right: number}} The padding in CSS pixels.
  */
 export function labelClipPadding(widget, fs, metrics = {}) {
-  const fontAscent = metrics.fontBoundingBoxAscent ?? fs * 1.16,
-    fontDescent = metrics.fontBoundingBoxDescent ?? fs * 0.29;
+  const fontAscent = metrics.fontBoundingBoxAscent ?? fs * FONT_ASCENT,
+    fontDescent = metrics.fontBoundingBoxDescent ?? fs * FONT_DESCENT;
   const ascent = Math.max(metrics.actualBoundingBoxAscent || 0, fontAscent);
   const descent = Math.max(metrics.actualBoundingBoxDescent || 0, fontDescent);
   const baseline = (fs * 1.15 + fontAscent - fontDescent) / 2;
