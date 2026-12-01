@@ -28,6 +28,39 @@ export function labelEffect(widget, scale = 1) {
 }
 
 /**
+ * The fill of a label with an NGUI gradient: the label colour multiplied by the gradient's top colour at the top of
+ * each line and by its bottom colour at the bottom, clipped to the glyphs. The label's own alpha stays the
+ * element's opacity.
+ * @param {{gradient?: string[]}} widget The label widget; gradient is its [top, bottom] "#rrggbb/a.aa" pair.
+ * @param {string} color The label colour, "#rrggbb".
+ * @param {number} pitch The line pitch in CSS pixels.
+ * @returns {Object<string, string>|null} The CSS of the gradient fill, or null when the label has no gradient.
+ */
+export function labelGradient(widget, color, pitch) {
+  const stops = widget.gradient;
+  if (!Array.isArray(stops) || stops.length !== 2) return null;
+  const rgb = (hex) => hex.match(/[a-f\d]{2}/gi)?.map((v) => parseInt(v, 16));
+  const base = rgb(color || "#ffffff");
+  const [top, bottom] = stops.map((stop) => {
+    const [hex, alpha = "1"] = stop.split("/");
+    const tint = rgb(hex);
+    if (!base || base.length !== 3 || !tint || tint.length !== 3) return null;
+    return `rgba(${base.map((v, i) => Math.round((v * tint[i]) / 255)).join(", ")}, ${Number(alpha)})`;
+  });
+  if (!top || !bottom) return null;
+  return {
+    color: "transparent",
+    WebkitTextFillColor: "transparent",
+    backgroundImage: `linear-gradient(to bottom, ${top}, ${bottom})`,
+    backgroundSize: `100% ${pitch.toFixed(2)}px`,
+    backgroundRepeat: "repeat-y",
+    backgroundOrigin: "content-box",
+    backgroundClip: "text",
+    WebkitBackgroundClip: "text",
+  };
+}
+
+/**
  * The distance from the bottom of a bottom-pivot label to its font baseline in ngui.js.
  * @param {string} text The label text; Latin-only text is drawn larger.
  * @returns {number} The distance in NGUI units.
@@ -172,6 +205,13 @@ export function loadingLabel(repeater, loading, text, scale, ink = {}) {
           );
         }),
       );
+  // the label at the progress line's place sets how its text is drawn (weight, spacing, gradient), as it sets the
+  // size; the effect may come from another label
+  if (anchor && anchor !== source)
+    for (const key of ["bold", "spacingX", "gradient"]) {
+      if (key in anchor.w) w[key] = structuredClone(anchor.w[key]);
+      else delete w[key];
+    }
   Object.assign(w, { text, fontSize: fs, w_: 1000 / scale, h_: fs * 1.4, pivot: 6, align: 1, ellipsis: true });
   return {
     name: "Progress",

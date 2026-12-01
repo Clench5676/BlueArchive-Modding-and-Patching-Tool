@@ -5,7 +5,7 @@
 // images or per-node overrides; labels are plain text in the page font. Depth becomes z-index; NGUI's y points
 // up, the stage's y down.
 import { hasAffirmative, skinAffirmatives, goldTemplate } from "./affirmative-buttons.js";
-import { labelEffect, labelClipPadding } from "./ngui-label.js";
+import { labelEffect, labelClipPadding, labelGradient } from "./ngui-label.js";
 import { clipButtonPatterns, tagOf, tagBox, overlaps, inkBox } from "./button-layout.js";
 import { spriteUrl, uiExportUrl, setAssetContext } from "../core/api.js";
 import { decodeAll, imageUrls, imageDecoder } from "../core/image-decode.js";
@@ -23,6 +23,7 @@ import {
   fontStack,
   glyphWidth,
   fitText,
+  labelStyle,
   LINE_PITCH,
 } from "./ngui-text.js";
 // The text functions stay part of the renderer's API (NGUI.fitGroup and the like).
@@ -40,6 +41,7 @@ export {
   inkBand,
   fitLabels,
   fitLabel,
+  labelStyle,
 } from "./ngui-text.js";
 
 const PIVX = [0, 0.5, 1, 0, 0.5, 1, 0, 0.5, 1];
@@ -718,43 +720,75 @@ export async function render(tree, host, opts = {}) {
       const align =
         // biome-ignore lint/suspicious/noSparseArray: NGUI's alignment enum starts at 1
         [, "left", "center", "right", "justify"][w.align] || ["left", "center", "right"][(w.pivot ?? 4) % 3];
+      const fs = fontSizeFor(text, w.fontSize || 40) * sy * S,
+        style = labelStyle(w);
+      // A gradient fills the glyphs with a clipped background, so the fill is transparent: the effect is drawn by
+      // a copy of the text behind it instead of the label's own text-shadow, which would show through.
+      const fill = labelGradient(w, col.hex, fs * LINE_PITCH),
+        effect = labelEffect(w, sy * S);
       Object.assign(el.style, {
         display: "flex",
         alignItems: ["flex-start", "center", "flex-end"][Math.floor((w.pivot ?? 4) / 3)],
         justifyContent: { left: "flex-start", center: "center", right: "flex-end", justify: "center" }[align],
         color: col.hex,
-        fontSize: `${(fontSizeFor(text, w.fontSize || 40) * sy * S).toFixed(2)}px`,
+        fontSize: `${fs.toFixed(2)}px`,
         lineHeight: "1.15",
         whiteSpace: "pre",
         textAlign: align,
         fontStyle: w.italic ? "italic" : "",
         fontWeight: w.bold ? "700" : "",
-        textShadow: labelEffect(w, sy * S),
-        paddingBottom: `${(fontSizeFor(text, w.fontSize || 40) * sy * S * (isLatin(text) ? LATIN_LIFT : GLYPH_LIFT) * 2).toFixed(2)}px`,
+        textShadow: fill ? "" : effect,
+        paddingBottom: `${(fs * (isLatin(text) ? LATIN_LIFT : GLYPH_LIFT) * 2).toFixed(2)}px`,
       });
+      // NGUI adds spacingX after every character, in NGUI units
+      if (style?.spacing) el.style.letterSpacing = `${(style.spacing * sy * S).toFixed(2)}px`;
       if (w.lang) el.lang = w.lang; // text in another language than the page's draws with its fonts (app.css)
       if (w.ariaLabel) el.setAttribute("aria-label", w.ariaLabel);
-      if (w.ellipsis) {
+      // the text's own element: clipped with an ellipsis when the label asks for one
+      const textBox = (layer) => {
         const span = document.createElement("span");
-        const fs = fontSizeFor(text, w.fontSize || 40) * sy * S;
-        measureCtx.font = `500 ${fs}px ${fontStack()}`;
-        const distance = (w.effectDistance || [0, 0]).map((v) => v * sy * S);
-        const pad = labelClipPadding({ ...w, effectDistance: distance }, fs, measureCtx.measureText(text));
-        Object.assign(span.style, {
-          overflow: "hidden",
-          textOverflow: "ellipsis",
-          whiteSpace: "nowrap",
-          maxWidth: "100%",
-          padding: `${pad.top}px ${pad.right}px ${pad.bottom}px ${pad.left}px`,
-          marginTop: `${-pad.top}px`,
-          marginBottom: `${-pad.bottom}px`,
-          marginLeft: `${-pad.left}px`,
-          marginRight: `${-pad.right}px`,
-        });
+        if (w.ellipsis) {
+          measureCtx.font = `${style?.weight ?? 500} ${fs}px ${fontStack()}`;
+          const distance = (w.effectDistance || [0, 0]).map((v) => v * sy * S);
+          const pad = labelClipPadding({ ...w, effectDistance: distance }, fs, measureCtx.measureText(text));
+          Object.assign(span.style, {
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+            maxWidth: "100%",
+            padding: `${pad.top}px ${pad.right}px ${pad.bottom}px ${pad.left}px`,
+            marginTop: `${-pad.top}px`,
+            marginBottom: `${-pad.bottom}px`,
+            marginLeft: `${-pad.left}px`,
+            marginRight: `${-pad.right}px`,
+          });
+        }
+        Object.assign(span.style, layer);
+        return span;
+      };
+      if (!fill && w.ellipsis) {
+        const span = textBox({});
         span.textContent = text;
         el.appendChild(span);
-      } else {
+      } else if (!fill) {
         el.textContent = text;
+      } else {
+        // Both layers share one grid cell, the effect first (behind). The effect layer draws the text through
+        // ::before (app.css) so the label's textContent stays its text alone.
+        const stack = document.createElement("span");
+        stack.className = "ngui-label-layers";
+        Object.assign(stack.style, { display: "grid", gridTemplateColumns: "minmax(0, auto)", maxWidth: "100%" });
+        if (effect) {
+          const back = textBox({ gridArea: "1 / 1", color: "transparent", textShadow: effect });
+          back.className = "ngui-label-effect";
+          back.dataset.text = text;
+          back.setAttribute("aria-hidden", "true");
+          stack.appendChild(back);
+        }
+        const front = textBox({ gridArea: "1 / 1", ...fill });
+        front.textContent = text;
+        stack.appendChild(front);
+        el.appendChild(stack);
       }
     } else if ("sprite" in w) {
       if (w.sprite === "Common_Empty") return null;
@@ -914,7 +948,7 @@ function tierTag({ el, path, w, h, kind }, z, inks, S) {
       return false;
     const lines = textEl.textContent.split("\n"),
       fs = tw.fontSize || 40;
-    const inkW = glyphWidth(textEl.textContent, fs) * sx * S,
+    const inkW = glyphWidth(textEl.textContent, fs, labelStyle(tw)) * sx * S,
       inkH = lines.length * fontSizeFor(textEl.textContent, fs) * LINE_PITCH * sy * S;
     const align =
       // biome-ignore lint/suspicious/noSparseArray: NGUI's alignment enum starts at 1

@@ -31,7 +31,8 @@ test("loading progress clones the prefab label effect and NGUI renders its exact
     "1px -1.5px 0 rgba(18, 52, 86, 0.9), -1px 1.5px 0 rgba(18, 52, 86, 0.9), 1px 1.5px 0 rgba(18, 52, 86, 0.9), -1px -1.5px 0 rgba(18, 52, 86, 0.9)",
   );
   const renderer = readFileSync(new URL("../../src/bmpt/web/js/ui/ngui.js", import.meta.url), "utf8");
-  assert.match(renderer, /textShadow: labelEffect\(w, sy \* S\)/);
+  assert.match(renderer, /effect = labelEffect\(w, sy \* S\)/);
+  assert.match(renderer, /textShadow: fill \? "" : effect/);
   const css = flat(readFileSync(new URL("../../src/bmpt/web/css/app.css", import.meta.url), "utf8"));
   assert.match(css, /\.loading-progress\.prefab-label \{ inset: 0/);
   assert.match(css, /\.loading-edge \{[^}]*z-index: 0/);

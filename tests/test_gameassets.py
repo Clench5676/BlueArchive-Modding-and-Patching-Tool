@@ -1556,3 +1556,33 @@ def test_prefab_pin_gradient_is_exported_without_changing_its_white_tint():
     widget = _widget(obj, tree, {}, {})
     assert widget["gradient"] == ["#ff8000/1.00", "#cc4c00/1.00"]
     assert widget["color"] == "#ffffff/1.00"
+
+
+def test_prefab_label_exports_its_bold_flag_and_gradient_only_when_set():
+    """A UILabel's IsBold and mApplyGradient reach the layout; labels without them carry neither key."""
+    from bmpt.gameassets.layouts import _widget
+
+    obj = SimpleNamespace(assets_file=SimpleNamespace(name="fixture", externals=[]))
+    tree = {
+        "m_Script": {},
+        "mText": "Label",
+        "mFontSize": 40,
+        "mSpacingX": -2,
+        "mEffectStyle": 0,
+        "IsBold": 1,
+        "mApplyGradient": 1,
+        "mGradientTop": {"r": 1.0, "g": 1.0, "b": 1.0, "a": 1.0},
+        "mGradientBottom": {"r": 0.7, "g": 0.7, "b": 0.7, "a": 1.0},
+        "mColor": {"r": 0.2, "g": 0.4, "b": 0.6, "a": 1.0},
+        "mWidth": 200,
+        "mHeight": 50,
+    }
+    widget = _widget(obj, tree, {}, {})
+    assert widget["bold"] is True
+    assert widget["gradient"] == ["#ffffff/1.00", "#b2b2b2/1.00"]
+    assert widget["spacingX"] == -2
+    assert widget["color"] == "#336699/1.00"
+    plain = _widget(obj, {**tree, "IsBold": 0, "mApplyGradient": 0}, {}, {})
+    assert "bold" not in plain and "gradient" not in plain
+    floating = _widget(obj, {**tree, "mUseFloatSpacing": 1, "mFloatSpacingX": -2.5}, {}, {})
+    assert floating["spacingX"] == -2.5

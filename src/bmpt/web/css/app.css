@@ -517,6 +517,11 @@ textarea {
   position: absolute;
   inset: 0;
 }
+/* the effect layer behind a gradient label (ngui.js): its text comes from data-text, so the label's textContent
+   holds the text once */
+.ngui-label-effect::before {
+  content: attr(data-text);
+}
 .card-hit {
   position: absolute;
   z-index: 900;

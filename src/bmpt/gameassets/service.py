@@ -41,7 +41,7 @@ from .service_base import _CHIBI_LOCK, _SCHEMA, _FxResolver
 
 logger = logging.getLogger(__name__)
 # Bump the layout schema when export_layout changes so only incompatible layout entries are rebuilt.
-_LAYOUT = "layout-v7/"
+_LAYOUT = "layout-v8/"
 _ATLASES = "atlases-v2/"
 
 
