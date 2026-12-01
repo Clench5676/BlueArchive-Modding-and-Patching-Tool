@@ -1034,3 +1034,24 @@ def test_game_write_needs_a_legacy_restore_path_only_for_files_an_older_build_ma
             pass
     finally:
         upgrade.close()
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        'game_resource_dir = "D:\\\\xunlei xiazai\\\\Blue Archive module\\\\game"\n',
+        'game_resource_dir = "D:\\xunlei xiazai\\\\Blue Archive module\\\\game"\n',
+    ],
+    ids=["escaped", "older-encoder"],
+)
+def test_windows_paths_in_config_survive_staging_and_open(tmp_path, text):
+    data = _data(tmp_path / "data")
+    (data / "config.toml").write_text(f"[Directories]\n{text}", encoding="utf-8")
+    _write(data / "library" / "state.json", {"version": 1, "mods": []})
+    upgrade = _open(data)
+    try:
+        assert upgrade.run()["status"] == "ready"
+        config = load_document("C", upgrade.paths.config)
+        assert config["Directories"]["game_resource_dir"] == r"D:\xunlei xiazai\Blue Archive module\game"
+    finally:
+        upgrade.close()

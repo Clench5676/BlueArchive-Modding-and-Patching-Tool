@@ -218,11 +218,11 @@ def configured_language(data_dir: Path) -> str:
     Returns:
         The saved language; the running UI language when the file has none or cannot be read.
     """
-    import toml
+    from bmpt.core import toml_text
 
     try:
         with (data_dir / "config.toml").open("r", encoding="utf-8") as stream:
-            value = toml.loads(stream.read(DATA_CAP)).get("AppSettings", {}).get("language")
+            value = toml_text.loads(stream.read(DATA_CAP)).get("AppSettings", {}).get("language")
         if value in UI_LANGUAGES:
             return value
     except (OSError, ValueError, TypeError, AttributeError):

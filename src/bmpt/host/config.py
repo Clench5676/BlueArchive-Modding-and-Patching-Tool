@@ -21,9 +21,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
-import toml
 
-from bmpt.core import devmode
+from bmpt.core import devmode, toml_text
 from bmpt.engine import (
     EXE_DIR,
     AnimCheckOptions,
@@ -247,7 +246,7 @@ class Settings:
             text = self.path.read_text(encoding="utf-8")
             if reload and not text.strip():
                 raise ValueError("no content")
-            return toml.loads(text), None
+            return toml_text.loads(text), None
         except FileNotFoundError:
             return {}, None
         except Exception as error:  # OSError, bad bytes, a syntax error, and whatever the parser raises on garbage
@@ -346,7 +345,7 @@ class Settings:
                 data.setdefault(f.group, {})[key] = self._values[key]
             self.path.parent.mkdir(parents=True, exist_ok=True)
             self._keep_unreadable()
-            raw = toml.dumps(data)
+            raw = toml_text.dumps(data)
             if managed:
                 write_bytes(self.path, raw.encode("utf-8"))
             else:

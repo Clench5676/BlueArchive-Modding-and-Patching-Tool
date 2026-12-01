@@ -15,6 +15,7 @@ dependencies = [
     "unitypy==1.25.4",
     # the 3D costume switch (gameassets.model_adapt) and the refine engine
     "numpy>=2.0",
+    "tomli-w>=1.2.0",
 ]
 
 [build-system]
