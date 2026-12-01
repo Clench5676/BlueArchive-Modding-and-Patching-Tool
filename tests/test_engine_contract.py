@@ -188,8 +188,21 @@ NAMES = {
 
 @pytest.mark.parametrize("name", NAMES)
 def test_parse_filename_splits_official_names(name):
-    assert tuple(parse_filename(name)) == NAMES[name]
-    assert parse_filename(name)._fields == ("category", "core", "res_type", "date", "crc", "prefix")
+    parsed = parse_filename(name)
+    assert (parsed.category, parsed.core, parsed.res_type, parsed.date, parsed.crc, parsed.prefix) == NAMES[name]
+
+
+def test_parse_filename_reads_the_hash_of_unity_6_names():
+    parsed = parse_filename(
+        "assets-_mx-characters-ch0063-_mxdependency-2025-07-25_000_assets_all_0123456789abcdef0123456789abcdef.bundle"
+    )
+    assert (parsed.core, parsed.date, parsed.crc, parsed.hash) == (
+        "ch0063",
+        "2025-07-25",
+        "",
+        "0123456789abcdef0123456789abcdef",
+    )
+    assert parsed.prefix == "assets-_mx-characters-ch0063-_mxdependency-"
 
 
 def test_a_new_date_or_crc_keeps_a_part_s_prefix_and_type():
