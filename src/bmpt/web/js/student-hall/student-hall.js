@@ -78,7 +78,7 @@ const ACTION_OPTICS = {
 };
 // UILobby Able_Count/Bg keeps its own 156 x 104-unit body; ACTION_ICONS keeps the authored sprite sizes above.
 // The toolbar's icon buttons (Layout, Background, Mode, Fullscreen; Add and Adjust) are drawn at this opacity.
-export const ICON_OPACITY = 0.75;
+export const ICON_OPACITY = 0.9;
 /** Whether a toolbar action is an icon button (the text buttons are Cancel and Save). */
 export const isIconAction = (name) => name === "Mode" || name === "Fullscreen" || Object.hasOwn(ACTION_ICONS, name);
 /** Move a button's drawn elements into one layer at ICON_OPACITY, so the button fades as a whole. */

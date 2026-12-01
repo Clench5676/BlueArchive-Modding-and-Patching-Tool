@@ -256,7 +256,7 @@ test("rendered layer arrows rotate in screen coordinates while retaining centere
   assert.equal(wired.find((button) => button.action === "student-hall-portrait-change").disabled, true);
 });
 
-test("the icon buttons are drawn each in one layer at 75% opacity, Cancel and Save at full opacity", async () => {
+test("the icon buttons are drawn each in one layer at 90% opacity, Cancel and Save at full opacity", async () => {
   for (const [mode, kind, icons, texts] of [
     ["portraits", null, ["Layout", "Background", "Mode", "Fullscreen"], []],
     ["portraits", "layout", ["Add", "Background", "Mode", "Fullscreen"], ["Cancel", "Save"]],
@@ -266,7 +266,7 @@ test("the icon buttons are drawn each in one layer at 75% opacity, Cancel and Sa
       layers = actions.children.filter((el) => el.dataset.fade);
     assert.deepEqual(
       layers.map((layer) => [layer.dataset.fade, layer.style.opacity]),
-      icons.map((name) => [name, "0.75"]),
+      icons.map((name) => [name, "0.9"]),
     );
     for (const layer of layers) {
       const paths = layer.children.map((el) => el.path);
