@@ -807,27 +807,82 @@ def make_delta_script():
     return module
 
 
-def test_the_base_is_the_highest_earlier_version_of_the_same_build(tmp_path, capsys):
+BUILD_NAME = "Blue-Archive-Modding-and-Patching-Tool"
+
+
+def images(folder: Path, *builds: tuple[str, str]) -> None:
+    for version, arch in builds:
+        (folder / f"{BUILD_NAME}-{version}-macos-{arch}.dmg").touch()
+
+
+def image(folder: Path, version: str, arch: str = "arm64") -> Path:
+    return folder / f"{BUILD_NAME}-{version}-macos-{arch}.dmg"
+
+
+def test_the_base_is_the_highest_earlier_tagged_release_of_the_same_build(tmp_path):
     script = make_delta_script()
-    name = "Blue-Archive-Modding-and-Patching-Tool"
-    for version, arch in [
+    images(
+        tmp_path,
         ("0.8.0", "arm64"),
         ("0.8.1-rc.2", "arm64"),
         ("0.8.1-rc.10", "arm64"),
+        ("0.8.1-rc.11", "arm64"),  # a test build never published: no tag
         ("0.8.1", "arm64"),
         ("0.9.0", "arm64"),
-        ("0.8.1-rc.11", "x86_64"),
-    ]:
-        (tmp_path / f"{name}-{version}-macos-{arch}.dmg").touch()
-    (tmp_path / f"{name}-cli-0.8.1-rc.12-macos-arm64.dmg").touch()
-    (tmp_path / f"{name}-0.8.1-rc.13-macos-arm64.dmg.md5").touch()
-    new = tmp_path / f"{name}-0.8.1-macos-arm64.dmg"
-    assert script.find_base(new) == ("0.8.1-rc.10", tmp_path / f"{name}-0.8.1-rc.10-macos-arm64.dmg")
-    assert script.find_base(tmp_path / f"{name}-0.8.0-macos-arm64.dmg") is None
-    assert script.main(["--find-base", str(new)]) == 0
-    assert capsys.readouterr().out == f"0.8.1-rc.10\t{tmp_path / f'{name}-0.8.1-rc.10-macos-arm64.dmg'}\n"
+        ("0.8.1-rc.12", "x86_64"),
+    )
+    (tmp_path / f"{BUILD_NAME}-cli-0.8.1-rc.12-macos-arm64.dmg").touch()
+    (tmp_path / f"{BUILD_NAME}-0.8.1-rc.13-macos-arm64.dmg.md5").touch()
+    tags = {"0.8.0", "0.8.1-rc.2", "0.8.1-rc.10", "0.8.1-rc.12", "0.8.1-rc.13", "0.9.0", "v0.8.1-rc.11"}
+    new = image(tmp_path, "0.8.1")
+    assert script.find_base(new, tags) == ("0.8.1-rc.10", image(tmp_path, "0.8.1-rc.10"))
+    assert script.find_base(new, tags | {"0.8.1-rc.11"}) == ("0.8.1-rc.11", image(tmp_path, "0.8.1-rc.11"))
     with pytest.raises(SystemExit):
-        script.find_base(tmp_path / "other.dmg")
+        script.find_base(tmp_path / "other.dmg", tags)
+
+
+def test_no_tagged_base_means_no_delta(tmp_path, monkeypatch, capsys):
+    script = make_delta_script()
+    images(tmp_path, ("0.8.0", "arm64"), ("0.8.1-rc.1", "arm64"))
+    new = image(tmp_path, "0.8.1-rc.2")
+    assert script.find_base(new, set()) is None
+    assert script.find_base(new, {"0.8.1-rc.2", "0.9.0"}) is None  # only the new version or later ones
+    monkeypatch.delenv(script.BASE_VARIABLE, raising=False)
+    monkeypatch.setattr(script, "release_tags", lambda: set())
+    assert script.main(["--find-base", str(new)]) == 0
+    assert capsys.readouterr().out == ""
+
+
+def test_the_named_base_wins_over_the_tags(tmp_path, monkeypatch, capsys):
+    script = make_delta_script()
+    elsewhere = tmp_path / "published"
+    elsewhere.mkdir()
+    images(tmp_path, ("0.8.1-rc.3", "arm64"))
+    images(elsewhere, ("0.8.0", "arm64"), ("0.8.1", "x86_64"), ("0.9.0", "arm64"))
+    new = image(tmp_path, "0.8.1")
+    named = image(elsewhere, "0.8.0")
+    assert script.find_base(new, {"0.8.1-rc.3"}, named) == ("0.8.0", named)
+    monkeypatch.setenv(script.BASE_VARIABLE, str(named))
+    monkeypatch.setattr(script, "release_tags", lambda: {"0.8.1-rc.3"})
+    assert script.main(["--find-base", str(new)]) == 0
+    assert capsys.readouterr().out == f"0.8.0\t{named}\n"
+    # another build, a version not below the new one, a missing file or another name stop the build
+    for wrong in (image(elsewhere, "0.8.1", "x86_64"), image(elsewhere, "0.9.0"), image(elsewhere, "0.7.0")):
+        with pytest.raises(SystemExit):
+            script.find_base(new, set(), wrong)
+    with pytest.raises(SystemExit):
+        script.find_base(new, set(), elsewhere / "base.dmg")
+
+
+def test_release_tags_are_read_from_the_local_repository(tmp_path):
+    git = shutil.which("git")
+    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
+    identity = ["-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false"]
+    for args in (["init", "-q"], [*identity, "commit", "-q", "--allow-empty", "-m", "x"], ["tag", "0.8.1-rc.3"]):
+        subprocess.run([git, *args], cwd=tmp_path, env=env, check=True, capture_output=True)
+    subprocess.run([git, *identity, "tag", "-a", "0.8.1", "-m", "0.8.1"], cwd=tmp_path, env=env, check=True)
+    assert make_delta_script().release_tags(tmp_path) == {"0.8.1-rc.3", "0.8.1"}
 
 
 @pytest.mark.parametrize("from_image", [False, True])

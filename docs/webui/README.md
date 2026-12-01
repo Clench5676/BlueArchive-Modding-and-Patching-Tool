@@ -34,9 +34,9 @@ the scales in `ui-tokens.js`, the layout primitives in `ui-grid.js`).
   startup-update opt-out remains off.
 - On macOS an update takes the releases' `<build name>.delta` files in place of the disk image when they lead from the
   running version to the new one and together stay within 60 % of the image's size (`host/delta.py`, written during
-  the build by `scripts/make_delta.py`). The new app is staged beside the installed one, checked file by file and with
-  `codesign`, and moved into its place after quit; when any of this fails, the disk image is downloaded instead. The
-  installed app is kept aside until the new one is in its place.
+  the build by `scripts/make_delta.py` from the last tagged release). The new app is staged beside the installed one,
+  checked file by file and with `codesign`, and moved into its place after quit; when any of this fails, the disk
+  image is downloaded instead. The installed app is kept aside until the new one is in its place.
 
 ## Process layout
 

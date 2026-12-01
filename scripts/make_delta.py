@@ -4,14 +4,17 @@ Usage:
     python scripts/make_delta.py --old <.app or .dmg> --new <.app> --from <ver> --to <ver> --out <file.delta>
     python scripts/make_delta.py --find-base <new .dmg>
 
-``--find-base`` prints the version and path, separated by a tab, of the disk image beside the new one that its delta
-starts from: the highest earlier version of the same build. It prints nothing when there is none. The format is in
+``--find-base`` prints the version and path, separated by a tab, of the disk image its delta starts from: the one
+``DELTA_BASE_DMG`` names when set, else the highest earlier version of the same build beside the new one whose version
+has a local git tag (a published release; ``release.sh`` creates the tag). It prints nothing when there is none: a
+client only reaches a delta from a version it can run, and test builds are never published. The format is in
 ``bmpt.host.delta``.
 """
 
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -26,32 +29,52 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from bmpt.host import delta  # noqa: E402
 from bmpt.host.updater import parse_version  # noqa: E402
 
+BASE_VARIABLE = "DELTA_BASE_DMG"
 _BUILD = re.compile(r"(?P<name>.+?)-(?P<version>\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)-macos-(?P<arch>arm64|x86_64)\.dmg")
 
 
-def find_base(dmg: Path) -> tuple[str, Path] | None:
+def release_tags(repository: Path = Path(__file__).resolve().parents[1]) -> set[str]:
+    """Return the repository's local tags, the versions published so far."""
+    result = subprocess.run(["git", "-C", str(repository), "tag", "-l"], capture_output=True, text=True, check=True)
+    return set(result.stdout.split())
+
+
+def _build(dmg: Path) -> tuple[re.Match, tuple]:
+    match = _BUILD.fullmatch(dmg.name)
+    key = parse_version(match["version"]) if match else None
+    if key is None:
+        raise SystemExit(f"not a macOS build name: {dmg.name}")
+    return match, key
+
+
+def find_base(dmg: Path, tags: set[str], override: Path | None = None) -> tuple[str, Path] | None:
     """Find the disk image a new build's delta starts from.
 
     Args:
         dmg: The new build's disk image; its folder holds the earlier ones.
+        tags: The versions published so far (``release_tags``).
+        override: A base disk image named explicitly; it wins over the search.
 
     Returns:
-        The version and path of the highest earlier version of the same build, or None when there is none.
+        The version and path of the base: ``override``, else the highest earlier version of the same build in the
+        new image's folder that is in ``tags``; None when there is none.
 
     Raises:
-        SystemExit: The new disk image's name is no build name.
+        SystemExit: A disk image's name is no build name, or ``override`` is missing, another build or not older.
     """
-    new = _BUILD.fullmatch(dmg.name)
-    goal = parse_version(new["version"]) if new else None
-    if goal is None:
-        raise SystemExit(f"not a macOS build name: {dmg.name}")
+    new, goal = _build(dmg)
+    if override is not None:
+        match, key = _build(override)
+        if (match["name"], match["arch"]) != (new["name"], new["arch"]) or key >= goal or not override.is_file():
+            raise SystemExit(f"{BASE_VARIABLE} is no earlier build of {dmg.name}: {override}")
+        return match["version"], override
     found = []
     for other in dmg.parent.iterdir():
         match = _BUILD.fullmatch(other.name)
         if not match or (match["name"], match["arch"]) != (new["name"], new["arch"]) or not other.is_file():
             continue
         key = parse_version(match["version"])
-        if key is not None and key < goal:
+        if key is not None and key < goal and match["version"] in tags:
             found.append((key, match["version"], other))
     if not found:
         return None
@@ -117,7 +140,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, help="the .delta file to write")
     args = parser.parse_args(argv)
     if args.find_base:
-        base = find_base(args.find_base)
+        override = os.environ.get(BASE_VARIABLE)
+        base = find_base(args.find_base, release_tags(), Path(override) if override else None)
         if base:
             print(f"{base[0]}\t{base[1]}")
         return 0
