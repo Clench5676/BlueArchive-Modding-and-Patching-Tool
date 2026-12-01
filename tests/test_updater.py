@@ -764,6 +764,68 @@ def test_release_requires_exact_prerelease_version(release_workspace, build_vers
         assert not Path(env["BAMT_RELEASE_LOG"]).exists()
 
 
+MAC_BUILD = "Blue-Archive-Modding-and-Patching-Tool-0.1.0-macos-arm64"
+
+
+def uploaded(env: dict[str, str]) -> list[str]:
+    return [json.loads(line) for line in Path(env["BAMT_RELEASE_LOG"]).read_text().splitlines()][-1]
+
+
+@pytest.mark.parametrize("sidecar", ["missing", "image only", "no newline", "both"])
+def test_release_uploads_a_delta_and_lists_it_in_the_images_md5(release_workspace, sidecar: str) -> None:
+    repo, env = release_workspace
+    image, change = f"{MAC_BUILD}.dmg", f"{MAC_BUILD}.delta"
+    digest = hashlib.md5(b"fixture build").hexdigest()
+    lines = f"{digest}  {image}\n{digest}  {change}\n"
+    if sidecar != "missing":
+        text = {"image only": f"{digest}  {image}\n", "no newline": f"{digest}  {image}", "both": lines}[sidecar]
+        (repo / (image + ".md5")).write_text(text)
+    result = run_release(repo, env, change, image)  # the order of the arguments does not matter
+    assert result.returncode == 0, result.stderr
+    assert (repo / (image + ".md5")).read_text() == lines
+    assert uploaded(env)[-3:] == [image, image + ".md5", change]
+    assert "warning: " + change not in result.stderr
+
+
+@pytest.mark.parametrize(
+    "names, message",
+    [
+        ([f"{MAC_BUILD}.delta"], "needs its disk image"),
+        ([f"{MAC_BUILD}.delta", MAC_BUILD.replace("arm64", "x86_64") + ".dmg"], "needs its disk image"),
+        (["Blue-Archive-Modding-and-Patching-Tool-0.1.1-macos-arm64.delta"], "is not a 0.1.0 build"),
+        (["Blue-Archive-Modding-and-Patching-Tool-0.1.0-windows-x64.delta"], "is not a 0.1.0 build"),
+    ],
+)
+def test_release_rejects_a_delta_without_its_build(release_workspace, names: list[str], message: str) -> None:
+    repo, env = release_workspace
+    result = run_release(repo, env, *names)
+    assert result.returncode != 0 and message in result.stderr
+    assert not Path(env["BAMT_RELEASE_LOG"]).exists()
+
+
+def test_release_rejects_a_delta_that_differs_from_its_md5(release_workspace) -> None:
+    repo, env = release_workspace
+    image, change = f"{MAC_BUILD}.dmg", f"{MAC_BUILD}.delta"
+    digest = hashlib.md5(b"fixture build").hexdigest()
+    (repo / (image + ".md5")).write_text(f"{digest}  {image}\n{'0' * 32}  {change}\n")
+    result = run_release(repo, env, image, change)
+    assert result.returncode != 0 and f"MD5 mismatch: {change}" in result.stderr
+    assert not Path(env["BAMT_RELEASE_LOG"]).exists()
+
+
+def test_release_checks_the_images_own_line_and_warns_about_a_delta_left_out(release_workspace) -> None:
+    repo, env = release_workspace
+    image, change = f"{MAC_BUILD}.dmg", f"{MAC_BUILD}.delta"
+    digest = hashlib.md5(b"fixture build").hexdigest()
+    (repo / (image + ".md5")).write_text(f"{digest}  {change}\n{'0' * 32}  {image}\n")
+    result = run_release(repo, env, image)
+    assert result.returncode != 0 and f"MD5 mismatch: {image}" in result.stderr
+    (repo / (image + ".md5")).write_text(f"{digest}  {image}\n{digest}  {change}\n")
+    result = run_release(repo, env, image)
+    assert result.returncode == 0, result.stderr
+    assert f"warning: {change} is listed" in result.stderr and change not in uploaded(env)
+
+
 def test_release_notes_belong_to_the_exact_detected_tag():
     old = {**release("0.5.0"), "body": "Old notes"}
     selected = {**release("v0.6.0"), "body": "<script>literal</script>\n![image](https://example.invalid/x)"}
