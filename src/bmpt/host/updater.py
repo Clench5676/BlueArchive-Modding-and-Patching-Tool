@@ -78,6 +78,12 @@ def prerelease_previews(version: str) -> bool:
     return key is not None and key[3][0] == 0
 
 
+def _is_prerelease(tag: str) -> bool:
+    """Whether a release tag is a SemVer pre-release (``-alpha``, ``-rc.N`` ...); a tag that does not parse is not."""
+    key = parse_version(tag)
+    return key is not None and key[3][0] == 0
+
+
 def button_size_tags(version: str) -> bool:
     """Whether a version shows the button size tags.
 
@@ -200,7 +206,9 @@ def pick_assets(assets: list[dict], suffix: str | None, version: str) -> tuple[A
     return build, by_name.get(build.name + ".md5"), change
 
 
-def delta_chain(releases: list[dict], current: str, target: str, suffix: str | None) -> list[DeltaStep]:
+def delta_chain(
+    releases: list[dict], current: str, target: str, suffix: str | None, *, prereleases: bool = False
+) -> list[DeltaStep]:
     """Return the deltas that lead from the running version to a release, oldest first.
 
     A release's delta starts from the previous published release that has this platform's build, so the chain takes
@@ -211,6 +219,8 @@ def delta_chain(releases: list[dict], current: str, target: str, suffix: str | N
         current: The running version; a ``-dev`` suffix is ignored.
         target: The release to reach, without ``v``.
         suffix: This platform's build name ending (``platform_suffix``).
+        prereleases: Count pre-releases as steps; without it only stable releases make the chain, so a pre-release
+            running version never has one.
 
     Returns:
         The chain, or an empty list when the full build is to be downloaded: the running or the target version is not
@@ -223,7 +233,7 @@ def delta_chain(releases: list[dict], current: str, target: str, suffix: str | N
     builds = {}
     for rel in releases:
         key = parse_version(rel.get("tag_name", ""))
-        if rel.get("draft") or key is None:
+        if rel.get("draft") or key is None or (not prereleases and _is_prerelease(rel["tag_name"])):
             continue
         version = rel["tag_name"].removeprefix("v")
         build, checksum, change = pick_assets(rel.get("assets", []), suffix, version)
@@ -280,8 +290,11 @@ def _get(url: str, timeout: float) -> bytes:
         return res.read()
 
 
-def latest(releases: list[dict], current: str, suffix: str | None) -> UpdateInfo | None:
-    """Return the newest release above the running version, drafts skipped and pre-releases included.
+def latest(releases: list[dict], current: str, suffix: str | None, *, prereleases: bool = False) -> UpdateInfo | None:
+    """Return the newest release above the running version, drafts skipped and pre-releases skipped unless asked for.
+
+    Test builds are published as pre-releases for testers, who install them by hand; the update check offers only
+    stable releases, whatever the running version is.
 
     A release with this platform's build and checksum is preferred over a newer one without them (a pre-release often
     ships no Windows build); the newest release overall is the fallback when none has both. Never a downgrade.
@@ -290,6 +303,7 @@ def latest(releases: list[dict], current: str, suffix: str | None) -> UpdateInfo
         releases: The releases from GitHub's API.
         current: The running version; a ``-dev`` suffix is ignored, and one that does not parse counts as 0.0.0.
         suffix: This platform's build name ending (``platform_suffix``); None finds no build.
+        prereleases: Offer pre-releases too.
 
     Returns:
         The update, or None when no release is newer.
@@ -298,7 +312,7 @@ def latest(releases: list[dict], current: str, suffix: str | None) -> UpdateInfo
     best = None
     best_built = None
     for rel in releases:
-        if rel.get("draft"):
+        if rel.get("draft") or (not prereleases and _is_prerelease(rel.get("tag_name", ""))):
             continue
         key = parse_version(rel.get("tag_name", ""))
         if key is None or key <= mine:
@@ -324,7 +338,7 @@ def latest(releases: list[dict], current: str, suffix: str | None) -> UpdateInfo
         notes=rel.get("body") if isinstance(rel.get("body"), str) else "",
         notes_asset=notes_asset(rel.get("assets", [])),
         installable=bool(asset and checksum and is_compiled() and install_target() is not None),
-        deltas=delta_chain(releases, current, version, suffix) if asset and checksum else [],
+        deltas=delta_chain(releases, current, version, suffix, prereleases=prereleases) if asset and checksum else [],
     )
 
 
