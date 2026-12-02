@@ -734,8 +734,10 @@ def published(version: str, change: int | None = 10, checksum: bool = True, buil
     }
 
 
-def chain(releases: list[dict], current: str = "1.0.0", suffix: str = MAC) -> list[tuple[str, str]]:
-    info = updater.latest(releases, current, suffix)
+def chain(
+    releases: list[dict], current: str = "1.0.0", suffix: str = MAC, prereleases: bool = True
+) -> list[tuple[str, str]]:
+    info = updater.latest(releases, current, suffix, prereleases=prereleases)
     return [(step.base, step.version) for step in info.deltas]
 
 
@@ -760,7 +762,10 @@ def test_skipped_releases_chain_oldest_first_over_releases_with_this_build():
     ]
     assert chain(releases) == [("1.0.0", "1.1.0-rc.1"), ("1.1.0-rc.1", "1.1.0"), ("1.1.0", "1.2.0")]
     assert chain(releases, "1.1.0-rc.1") == [("1.1.0-rc.1", "1.1.0"), ("1.1.0", "1.2.0")]
-    assert updater.latest(releases, "1.0.0", MAC).download_size == 30
+    assert updater.latest(releases, "1.0.0", MAC, prereleases=True).download_size == 30
+    # without pre-releases the chain runs over stable releases only, and a pre-release run has none
+    assert chain(releases, prereleases=False) == [("1.0.0", "1.1.0"), ("1.1.0", "1.2.0")]
+    assert chain(releases, "1.1.0-rc.1", prereleases=False) == []
 
 
 @pytest.mark.parametrize(
@@ -835,8 +840,10 @@ def test_the_base_is_the_highest_earlier_tagged_release_of_the_same_build(tmp_pa
     (tmp_path / f"{BUILD_NAME}-0.8.1-rc.13-macos-arm64.dmg.md5").touch()
     tags = {"0.8.0", "0.8.1-rc.2", "0.8.1-rc.10", "0.8.1-rc.12", "0.8.1-rc.13", "0.9.0", "v0.8.1-rc.11"}
     new = image(tmp_path, "0.8.1")
-    assert script.find_base(new, tags) == ("0.8.1-rc.10", image(tmp_path, "0.8.1-rc.10"))
-    assert script.find_base(new, tags | {"0.8.1-rc.11"}) == ("0.8.1-rc.11", image(tmp_path, "0.8.1-rc.11"))
+    # pre-releases are never offered as updates, so none is a base however it is tagged
+    assert script.find_base(new, tags) == ("0.8.0", image(tmp_path, "0.8.0"))
+    assert script.find_base(new, tags | {"0.8.1-rc.11"}) == ("0.8.0", image(tmp_path, "0.8.0"))
+    assert script.find_base(new, tags - {"0.8.0"}) is None
     with pytest.raises(SystemExit):
         script.find_base(tmp_path / "other.dmg", tags)
 

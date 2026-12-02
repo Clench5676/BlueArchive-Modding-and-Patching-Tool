@@ -6,8 +6,9 @@ Usage:
 
 ``--find-base`` prints the version and path, separated by a tab, of the disk image its delta starts from: the one
 ``DELTA_BASE_DMG`` names when set, else the highest earlier version of the same build beside the new one whose version
-has a local git tag (a published release; ``release.sh`` creates the tag). It prints nothing when there is none: a
-client only reaches a delta from a version it can run, and test builds are never published. The format is in
+has a local git tag (a published release; ``release.sh`` creates the tag) and is a stable release. It prints nothing
+when there is none: a client only reaches a delta from a version it can run, and the update check offers no
+pre-release. The format is in
 ``bmpt.host.delta``.
 """
 
@@ -74,7 +75,8 @@ def find_base(dmg: Path, tags: set[str], override: Path | None = None) -> tuple[
         if not match or (match["name"], match["arch"]) != (new["name"], new["arch"]) or not other.is_file():
             continue
         key = parse_version(match["version"])
-        if key is not None and key < goal and match["version"] in tags:
+        # only a stable release is a base: the update check never offers pre-releases, so no client runs one
+        if key is not None and key < goal and match["version"] in tags and key[3][0] == 1:
             found.append((key, match["version"], other))
     if not found:
         return None

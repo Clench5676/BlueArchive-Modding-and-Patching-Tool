@@ -61,12 +61,12 @@ def test_latest_picks_the_newest_newer_release():
         release("0.1.1-alpha", f"BAMPT-0.1.1-alpha{mac}", f"BAMPT-0.1.1-alpha{mac}.md5"),
         release("0.2.0-alpha", f"BAMPT-0.2.0-alpha{mac}", draft=True),
     ]
-    info = updater.latest(releases, "0.1.0-alpha", mac)
+    info = updater.latest(releases, "0.1.0-alpha", mac, prereleases=True)
     assert info.version == "0.1.1-alpha"
     assert info.asset.name.endswith(mac) and info.checksum.name == info.asset.name + ".md5"
-    assert updater.latest(releases, "0.1.1-alpha", mac) is None
+    assert updater.latest(releases, "0.1.1-alpha", mac, prereleases=True) is None
     # a development run counts as its base version
-    assert updater.latest(releases, "0.1.1-alpha-dev", mac) is None
+    assert updater.latest(releases, "0.1.1-alpha-dev", mac, prereleases=True) is None
 
 
 WIN = "-windows-x64.exe"
@@ -100,13 +100,15 @@ def test_latest_needs_the_build_and_its_checksum_to_prefer_a_release():
 def test_latest_never_offers_a_downgrade_to_reach_a_build():
     releases = [built("0.6.0"), built("0.6.1-alpha", "-macos-arm64.dmg")]
     # The only newer release has no build here: it is reported, but not offered as an installable download
-    info = updater.latest(releases, "0.6.0", WIN)
+    info = updater.latest(releases, "0.6.0", WIN, prereleases=True)
     assert info.version == "0.6.1-alpha" and info.asset is None and info.checksum is None and not info.installable
     # Running a pre-release above the one release with a build: nothing older is offered
-    info = updater.latest([*releases, built("0.6.1-alpha.2", "-macos-arm64.dmg")], "0.6.1-alpha.1", WIN)
+    info = updater.latest(
+        [*releases, built("0.6.1-alpha.2", "-macos-arm64.dmg")], "0.6.1-alpha.1", WIN, prereleases=True
+    )
     assert info.version == "0.6.1-alpha.2" and info.asset is None
-    assert updater.latest(releases, "0.6.1-alpha", WIN) is None
-    assert updater.latest([built("0.6.0")], "0.6.0", WIN) is None
+    assert updater.latest(releases, "0.6.1-alpha", WIN, prereleases=True) is None
+    assert updater.latest([built("0.6.0")], "0.6.0", WIN, prereleases=True) is None
 
 
 def test_latest_falls_back_to_the_newest_release_when_none_has_a_build():
@@ -115,11 +117,11 @@ def test_latest_falls_back_to_the_newest_release_when_none_has_a_build():
         built("0.6.1-alpha", "-macos-arm64.dmg"),
         built("0.6.0", "-macos-arm64.dmg"),
     ]
-    info = updater.latest(releases, "0.5.0", WIN)
+    info = updater.latest(releases, "0.5.0", WIN, prereleases=True)
     assert info.version == "0.6.1-alpha" and info.prerelease and info.asset is None and not info.installable
     assert info.page.endswith("/releases/tag/0.6.1-alpha")
     # No platform build is published at all (suffix None): the newest release, as before
-    info = updater.latest(releases, "0.5.0", None)
+    info = updater.latest(releases, "0.5.0", None, prereleases=True)
     assert info.version == "0.6.1-alpha" and info.asset is None and info.checksum is None
 
 
@@ -390,10 +392,10 @@ def test_latest_assets_match_the_release_version(tag: str, suffix: str) -> None:
     version = tag.removeprefix("v")
     stale = [f"BAMPT-{v}{suffix}" for v in ("0.1.0-alpha", "0.1.0-alpha.1", "0.0.9", "0.2.0")]
     expected = f"BAMPT-{version}{suffix}"
-    info = updater.latest([release(tag, *stale, expected, expected + ".md5")], "0.0.1", suffix)
+    info = updater.latest([release(tag, *stale, expected, expected + ".md5")], "0.0.1", suffix, prereleases=True)
     assert info.asset.name == expected
     assert info.checksum.name == expected + ".md5"
-    info = updater.latest([release(tag, *stale)], "0.0.1", suffix)
+    info = updater.latest([release(tag, *stale)], "0.0.1", suffix, prereleases=True)
     assert info.asset is None and info.checksum is None and not info.installable
 
 
@@ -948,3 +950,13 @@ def test_release_uploads_the_apps_short_notes_as_release_notes_md(release_worksp
     assert create[:3] == ["gh", "release", "create"] and create[-3:-1] == [name, name + ".md5"]
     assert Path(create[-1]).name == "release-notes.md" and not Path(create[-1]).exists()
     assert Path(env["BAMT_RELEASE_LOG"] + ".notes").read_text() == "Short notes\n"
+
+
+def test_latest_offers_no_pre_release_unless_asked():
+    releases = [built("0.8.0", prerelease=False), built("0.8.1-rc.5"), built("0.8.1-rc.4")]
+    # stable and pre-release runs alike are offered only the stable release above them
+    assert updater.latest(releases, "0.7.0", WIN).version == "0.8.0"
+    assert updater.latest(releases, "0.8.0", WIN) is None
+    assert updater.latest(releases, "0.8.1-rc.4", WIN) is None
+    assert updater.latest([*releases, built("0.8.1")], "0.8.1-rc.4", WIN).version == "0.8.1"
+    assert updater.latest(releases, "0.8.0", WIN, prereleases=True).version == "0.8.1-rc.5"
