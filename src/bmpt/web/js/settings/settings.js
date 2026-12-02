@@ -416,6 +416,12 @@ function rows({ builtSize = null, sizeError = null } = {}) {
         set("previewCache", value),
       ),
     );
+    // off: the Student Hall keeps its loaded portraits while another screen is shown, for a quick way back
+    add(
+      radioRow("FreeMemory", 0, T("settings.freeMemory"), ON_OFF(), p.freeMemory === true, (value) =>
+        set("freeMemory", value),
+      ),
+    );
     add(
       valueRow(
         "Spine",

@@ -146,8 +146,9 @@ function releaseParked() {
 }
 // Leaving the Student Hall for another screen keeps its loaded portraits, stopped and detached, so the way back
 // draws them at once instead of building every player again (a second or more per portrait with large mods). Only
-// a settled portrait scene is kept; anything else is freed as before.
+// a settled portrait scene is kept, and none with Free Memory Automatically on; anything else is freed as before.
 function parkPortraits() {
+  if (ctx?.prefs?.freeMemory === true) return;
   if (sceneMode !== "portraits" || !portraits?.allowed || portraits.busy?.() || !portraitSceneHost || !portraitControl)
     return;
   releaseParked();
@@ -1036,6 +1037,7 @@ async function renderScene() {
 /** Apply the settings the Student Hall's dialogue and memorial lobby take. */
 export function applyPrefs(prefs) {
   if (ctx) ctx.prefs = prefs;
+  if (prefs?.freeMemory === true) releaseParked();
   dialogue?.preferencesChanged();
   const memory = memorials?.current();
   if (memory) configureMemorial(memory.player, prefs);

@@ -746,6 +746,7 @@
 			},
 			"language": "Language",
 			"previewCache": "Preview Cache",
+			"freeMemory": "Free Memory Automatically",
 			"cache": {
 				"label": "Asset Cache",
 				"on": "Cached on this device",

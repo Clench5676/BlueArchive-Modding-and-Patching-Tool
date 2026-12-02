@@ -2474,7 +2474,8 @@ test("Settings Spine value row opens the same read-only notice in every locale w
         .filter(Boolean);
       const rows = paths.filter((p) => /^Rows\/[^/]+$/.test(p));
       assert.equal(rows[rows.indexOf("Rows/Cache") + 1], "Rows/PreviewCache");
-      assert.equal(rows[rows.indexOf("Rows/PreviewCache") + 1], "Rows/Spine");
+      assert.equal(rows[rows.indexOf("Rows/PreviewCache") + 1], "Rows/FreeMemory");
+      assert.equal(rows[rows.indexOf("Rows/FreeMemory") + 1], "Rows/Spine");
       assert.ok(!paths.some((p) => p.startsWith("Rows/Spine/Opt_") || p === "Rows/Spine/Value"));
       const title = walk(settingsHost).find((e) => e.dataset.path === "Rows/Spine/Title");
       assert.equal(title.textContent.replace(/\s/g, ""), S("settings.spine.label").replace(/\s/g, ""));

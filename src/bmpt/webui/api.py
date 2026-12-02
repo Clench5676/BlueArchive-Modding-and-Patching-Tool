@@ -66,7 +66,12 @@ def ui_strings(lang: str) -> dict[str, str]:
 
 
 # settings.set keys of the boolean preferences (webui/state.py FLAGS)
-FLAG_KEYS = {"tray": "tray", "classicPrompt": "classic_prompt", "startupUpdate": "startup_update"}
+FLAG_KEYS = {
+    "tray": "tray",
+    "classicPrompt": "classic_prompt",
+    "startupUpdate": "startup_update",
+    "freeMemory": "free_memory",
+}
 
 
 def build_api(s: Services) -> RpcRegistry:
@@ -406,6 +411,7 @@ def build_api(s: Services) -> RpcRegistry:
             "classicPrompt": s.state.flag("classic_prompt"),
             "traySupported": s.tray_supported,
             "startupUpdate": s.state.flag("startup_update"),
+            "freeMemory": s.state.flag("free_memory"),
         }
 
     @rpc.method("settings.set")

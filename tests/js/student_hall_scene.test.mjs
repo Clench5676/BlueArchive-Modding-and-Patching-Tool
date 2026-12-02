@@ -877,3 +877,22 @@ test("a portrait scene still loading is not parked", () => {
   assert.equal(control.signal.aborted, true);
   assert.equal(disposals, 1);
 });
+
+test("Free Memory Automatically frees the portraits on leaving and drops ones already parked", () => {
+  const value = setup();
+  let control = new AbortController();
+  const settled = { ...renderer, busy: () => false, setActive() {}, revalidate: async () => true };
+  StudentHall.fixture(value, settled);
+  StudentHall.portraitControlFixture(control);
+  StudentHall.hide();
+  assert.ok(StudentHall.parkedNow());
+  StudentHall.fixture(value, settled);
+  StudentHall.applyPrefs({ freeMemory: true });
+  assert.equal(StudentHall.parkedNow(), null);
+  assert.equal(control.signal.aborted, true);
+  control = new AbortController();
+  StudentHall.portraitControlFixture(control);
+  StudentHall.hide();
+  assert.equal(StudentHall.parkedNow(), null);
+  assert.equal(control.signal.aborted, true);
+});
