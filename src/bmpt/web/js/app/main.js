@@ -468,6 +468,7 @@ async function refreshConfiguration() {
   ++routeAttempt;
   endRoute();
   StudentHall.hide();
+  StudentHall.release();
   Detail.hide();
   StudentList.hide();
   BatchImport.invalidate();

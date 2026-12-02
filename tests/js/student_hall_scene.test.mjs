@@ -130,6 +130,7 @@ globalThis.sceneHarness = {
     activeElement: null,
     removeEventListener() {},
     querySelectorAll: () => [],
+    querySelector: () => null,
   },
   Backgrounds: {
     backgroundChoice: () => ({ name: "office-day" }),
@@ -152,6 +153,8 @@ globalThis.sceneHarness = {
     persisted.push(method);
     return { ...structuredClone(value), revision: revision + 1 };
   },
+  createDialogue: () => ({ dispose() {}, stop() {} }),
+  contentBounds: () => ({}),
   hitButton(parent, rect, click, label) {
     const button = new Element();
     button.label = label;
@@ -171,7 +174,7 @@ let source = joinedModules(
 source =
   `import { CONTROL, XS_BUTTON, SPACE } from "${new URL("../../src/bmpt/web/js/ui/ui-tokens.js", import.meta.url).href}";\nimport { row } from "${new URL("../../src/bmpt/web/js/ui/ui-grid.js", import.meta.url).href}";\n` +
   source;
-source = `import { bindPortraitPointer, portraitToolbarLayout } from "${new URL("../../src/bmpt/web/js/student-hall/student-hall-framing.js", import.meta.url).href}";\nconst {createDraft,createMemorialPool,sourceKey,portraitSelection,portraitReplacements,portraitRect,sceneRect,sceneViewport,dialogueText,language,clone,S,T,L,document,Backgrounds,Loading,MemorialLobby,Popup,UI,rpc,hitButton}=globalThis.sceneHarness;\n${source}
+source = `import { bindPortraitPointer, portraitToolbarLayout } from "${new URL("../../src/bmpt/web/js/student-hall/student-hall-framing.js", import.meta.url).href}";\nconst {createDraft,createMemorialPool,sourceKey,portraitSelection,portraitReplacements,portraitRect,sceneRect,sceneViewport,dialogueText,language,clone,S,T,L,document,Backgrounds,Loading,MemorialLobby,Popup,UI,rpc,hitButton,createDialogue,contentBounds}=globalThis.sceneHarness;\n${source}
 const originalHits=renderHits;
 export function fixture(value,renderer,memory=null,shownMode=value.mode){
  store=createDraft(value);root=document.createElement('div');art=document.createElement('div');hits=document.createElement('div');chrome=document.createElement('div');subtitle=document.createElement('div');root.append(art,hits,chrome,subtitle);
@@ -185,6 +188,8 @@ export function immersiveFixture(active,onPlay){fullscreen={active:()=>active,di
 
 export function selection(){return selected;} export {selectPortrait,onKey};
 export function draft(){return store;} export {controls,saveDraft,cancelDraft,renderScene,portraitActions,createHoverOwner,memorial,step,refreshMemorialCaptions,configureMemorial};
+export function portraitControlFixture(control){portraitControl=control;}
+export function parkedNow(){return parked;}
 export function cameraFixture(view){sceneCamera={view:()=>view,sync(){},dispose(){}};}
 export function hitsNow(){originalHits();return hits;}`;
 // The fixture is intentionally DOM-only; actual Spine identities and GPU resource reuse are covered by
@@ -804,4 +809,71 @@ test("ordinary Student Hall memorials keep their view bounds with the full camer
     flat(source),
     /onChange: \(active\) => \{ memorials\?\.current\(\)\?\.player.setDialogueFullscreen\(active\)/,
   );
+});
+
+test("leaving keeps settled portraits parked; the way back takes them again without a load", async () => {
+  const value = setup();
+  const control = new AbortController();
+  let checked = 0;
+  const kept = {
+    ...renderer,
+    actors: renderer.actors,
+    busy: () => false,
+    setActive() {},
+    revalidate: async () => {
+      checked++;
+      return true;
+    },
+  };
+  StudentHall.fixture(value, kept);
+  StudentHall.portraitControlFixture(control);
+  const { portraitSceneHost } = StudentHall.elements();
+  StudentHall.hide();
+  assert.equal(StudentHall.parkedNow()?.portraits, kept);
+  assert.equal(control.signal.aborted, false);
+  assert.equal(disposals, 0);
+  StudentHall.fixture(value, null, null, null);
+  const { art } = StudentHall.elements();
+  art.children = [];
+  await StudentHall.renderScene();
+  assert.equal(checked, 1);
+  assert.equal(StudentHall.parkedNow(), null);
+  assert.equal(StudentHall.elements().portraitSceneHost, portraitSceneHost);
+  assert.ok(art.children.includes(portraitSceneHost));
+  assert.equal(control.signal.aborted, false);
+  assert.equal(disposals, 0);
+  StudentHall.release();
+});
+
+test("parked portraits whose sources changed are freed and the release frees them too", async () => {
+  const value = setup();
+  let control = new AbortController();
+  const stale = { ...renderer, busy: () => false, setActive() {}, revalidate: async () => false };
+  StudentHall.fixture(value, stale);
+  StudentHall.portraitControlFixture(control);
+  StudentHall.hide();
+  StudentHall.fixture(value, null, null, null);
+  await StudentHall.renderScene().catch(() => {});
+  assert.equal(control.signal.aborted, true);
+  assert.equal(disposals, 1);
+  assert.equal(StudentHall.parkedNow(), null);
+  control = new AbortController();
+  StudentHall.fixture(value, { ...stale, revalidate: async () => true });
+  StudentHall.portraitControlFixture(control);
+  StudentHall.hide();
+  assert.ok(StudentHall.parkedNow());
+  StudentHall.release();
+  assert.equal(StudentHall.parkedNow(), null);
+  assert.equal(control.signal.aborted, true);
+});
+
+test("a portrait scene still loading is not parked", () => {
+  const value = setup();
+  const control = new AbortController();
+  StudentHall.fixture(value, { ...renderer, busy: () => true, setActive() {} });
+  StudentHall.portraitControlFixture(control);
+  StudentHall.hide();
+  assert.equal(StudentHall.parkedNow(), null);
+  assert.equal(control.signal.aborted, true);
+  assert.equal(disposals, 1);
 });
