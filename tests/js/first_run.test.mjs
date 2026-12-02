@@ -95,7 +95,7 @@ function harness({ first = NO_GAME } = {}) {
       return new Promise((resolve) => pending.push({ method, resolve }));
     },
     renderNav: async () => {},
-    StudentHall: { hide() {} },
+    StudentHall: { hide() {}, release() {} },
     Detail: { hide() {} },
     StudentList: { hide() {} },
     BatchImport: { invalidate() {} },

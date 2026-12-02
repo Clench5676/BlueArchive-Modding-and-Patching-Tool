@@ -344,6 +344,7 @@ def test_the_switch_flags_and_the_scan_consent_have_their_defaults(tmp_path):
         "classic_prompt": True,
         "mods_explained": False,
         "startup_update": True,
+        "free_memory": False,
     }
     assert state.scan_consent is None
     state.set("scan_consent", False)

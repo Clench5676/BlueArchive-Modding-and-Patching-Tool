@@ -746,6 +746,7 @@
 			},
 			"language": "言語",
 			"previewCache": "プレビューキャッシュ",
+			"freeMemory": "メモリを自動解放",
 			"cache": {
 				"label": "素材キャッシュ",
 				"on": "この端末にキャッシュ済み",

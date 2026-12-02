@@ -55,6 +55,9 @@ let sceneMode = null,
   portraitSceneHost = null,
   memorials = null,
   sceneCover = null;
+// The portraits' own controller: a scene's end ends them, unless they were parked (kept for the way back).
+let portraitControl = null,
+  parked = null;
 const backgroundCache = new Map(),
   revisions = new WeakMap();
 const memorialCaptions = new WeakMap();
@@ -123,11 +126,102 @@ function closeEditor() {
   editor?.close();
   editor = null;
 }
+// Ends the portraits with the scene unless they are the parked ones by then.
+function bindPortraits(signal, control) {
+  signal.addEventListener(
+    "abort",
+    () => {
+      if (parked?.control !== control) control.abort();
+    },
+    { once: true },
+  );
+}
+function releaseParked() {
+  const kept = parked;
+  parked = null;
+  if (!kept) return;
+  kept.portraits.dispose();
+  kept.control.abort();
+  kept.sceneHost.remove?.();
+}
+// Leaving the Student Hall for another screen keeps its loaded portraits, stopped and detached, so the way back
+// draws them at once instead of building every player again (a second or more per portrait with large mods). Only
+// a settled portrait scene is kept, and none with Free Memory Automatically on; anything else is freed as before.
+function parkPortraits() {
+  if (ctx?.prefs?.freeMemory === true) return;
+  if (sceneMode !== "portraits" || !portraits?.allowed || portraits.busy?.() || !portraitSceneHost || !portraitControl)
+    return;
+  releaseParked();
+  portraits.setActive?.(false);
+  portraitSceneHost.remove();
+  const kept = backgroundName !== null && backgroundCache.get(backgroundName);
+  parked = {
+    portraits,
+    control: portraitControl,
+    sceneHost: portraitSceneHost,
+    backgroundHost,
+    portraitHost,
+    backgroundName,
+    background: kept || null,
+  };
+  portraits = null;
+  portraitControl = null;
+  portraitSceneHost = backgroundHost = portraitHost = null;
+  backgroundName = null;
+  backgroundCache.clear();
+}
+// Takes the parked portraits back when their sources are unchanged; otherwise frees them for a fresh load.
+async function adoptParked(signal) {
+  const kept = parked;
+  parked = null;
+  let valid = false;
+  try {
+    valid = await kept.portraits.revalidate({ signal });
+  } catch (error) {
+    console.warn("Student Hall portraits not kept", error);
+  }
+  if (!valid || signal.aborted || !root || portraits) {
+    kept.portraits.dispose();
+    kept.control.abort();
+    kept.sceneHost.remove?.();
+    return false;
+  }
+  portraits = kept.portraits;
+  portraitControl = kept.control;
+  bindPortraits(signal, kept.control);
+  portraitSceneHost = kept.sceneHost;
+  backgroundHost = kept.backgroundHost;
+  portraitHost = kept.portraitHost;
+  backgroundName = kept.backgroundName;
+  if (kept.background) backgroundCache.set(kept.backgroundName, kept.background);
+  portraitSceneHost.style.visibility = "hidden";
+  art.append(portraitSceneHost);
+  dialogue = makeDialogue(signal);
+  return true;
+}
+function makeDialogue(signal) {
+  return createDialogue({
+    host: subtitle,
+    actorOf: (item) => ({ actor: portraits?.actors.get(item.id), rect: rectOf(item) }),
+    choiceOf,
+    info: () => ctx.info,
+    prefs: () => ctx.prefs,
+    onError: fail,
+    signal,
+    bounds: contentBounds(
+      root.getBoundingClientRect(),
+      [...chrome.querySelectorAll("button")].map((button) => button.getBoundingClientRect()),
+      document.querySelector(".nav")?.getBoundingClientRect(),
+    ),
+  });
+}
 function clearPortraitScene() {
   dialogue?.dispose();
   dialogue = null;
   portraits?.dispose();
   portraits = null;
+  portraitControl?.abort();
+  portraitControl = null;
   portraitSceneHost?.remove();
   portraitSceneHost = null;
   backgroundHost = portraitHost = null;
@@ -755,6 +849,10 @@ async function renderScene() {
     value = current(),
     mode = value.mode,
     previousMode = sceneMode;
+  if (mode === "portraits" && !portraits && parked) {
+    await adoptParked(signal);
+    if (signal.aborted || gen !== page || version !== scene || !root) return;
+  }
   const entry = mode === "memorialLobby" && value.memorialLobbies.find((item) => item.id === value.active),
     choice = entry && choiceOf(entry, "memorialLobby");
   const background = Backgrounds.backgroundChoice(value.background, options.backgrounds),
@@ -791,13 +889,16 @@ async function renderScene() {
           signal,
           choices: options.backgrounds,
         });
+        const control = new AbortController();
+        bindPortraits(signal, control);
         const actorReady = createPortraits(portraitHost, value.portraits, choiceOf, {
-          signal,
+          signal: control.signal,
           globalScale: value.portraitScale,
           onError: fail,
           onFrame: () => sceneCamera?.flush(),
           onRecover: () => {
-            if (!signal.aborted) {
+            // also after the portraits were parked and taken back by a later scene
+            if (portraitControl === control && root) {
               clearPortraitScene();
               if (current().mode === "portraits") renderScene().catch(fail);
             }
@@ -806,25 +907,14 @@ async function renderScene() {
         const [result] = await Promise.all([actorReady, backgroundReady]);
         if (!live()) {
           result.dispose();
+          control.abort();
           return;
         }
         portraits = result;
+        portraitControl = control;
         portraits.setActive?.(false);
         backgroundCache.set(name, nextBackground);
-        dialogue = createDialogue({
-          host: subtitle,
-          actorOf: (item) => ({ actor: portraits?.actors.get(item.id), rect: rectOf(item) }),
-          choiceOf,
-          info: () => ctx.info,
-          prefs: () => ctx.prefs,
-          onError: fail,
-          signal,
-          bounds: contentBounds(
-            root.getBoundingClientRect(),
-            [...chrome.querySelectorAll("button")].map((button) => button.getBoundingClientRect()),
-            document.querySelector(".nav")?.getBoundingClientRect(),
-          ),
-        });
+        dialogue = makeDialogue(signal);
       } else {
         nextBackground = backgroundCache.get(name);
         if (backgroundName !== name && !nextBackground) {
@@ -947,6 +1037,7 @@ async function renderScene() {
 /** Apply the settings the Student Hall's dialogue and memorial lobby take. */
 export function applyPrefs(prefs) {
   if (ctx) ctx.prefs = prefs;
+  if (prefs?.freeMemory === true) releaseParked();
   dialogue?.preferencesChanged();
   const memory = memorials?.current();
   if (memory) configureMemorial(memory.player, prefs);
@@ -1351,8 +1442,10 @@ export function hide() {
   leavePrompt = null;
   leaveResolve?.("stay");
   leaveResolve = null;
-  if (owned) stopScene();
-  else {
+  if (owned) {
+    parkPortraits();
+    stopScene();
+  } else {
     abort?.abort();
     abort = null;
   }
@@ -1362,6 +1455,10 @@ export function hide() {
   selected = null;
   actorHover = null;
   needsSettlement = false;
+}
+/** Free the portraits kept for the way back (a new game folder or library: nothing of them is reused). */
+export function release() {
+  releaseParked();
 }
 /**
  * Redraw the Student Hall's controls after a locale change.

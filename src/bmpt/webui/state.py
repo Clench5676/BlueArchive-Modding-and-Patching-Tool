@@ -749,12 +749,19 @@ class UiState:
 
 
 # Boolean preferences and their defaults: the tray or menu bar icon,
-# the hand-off prompt before the classic UI opens, and whether the first toggle's explanation was shown
+# the hand-off prompt before the classic UI opens, whether the first toggle's explanation was shown, the start-up
+# update check, and whether screens free their loaded art when left (Free Memory Automatically)
 # What the scan consent covers: 1 the game file checks; 2 also Steam's records (install location, update status, file
 # lists), for finding the game folder, the Steam watch and the official files
 SCAN_CONSENT_SCOPE = 2
 
-FLAGS = {"tray": False, "classic_prompt": True, "mods_explained": False, "startup_update": True}
+FLAGS = {
+    "tray": False,
+    "classic_prompt": True,
+    "mods_explained": False,
+    "startup_update": True,
+    "free_memory": False,
+}
 DATA_ID_LENGTH = 12  # hex digits
 
 

@@ -1,5 +1,5 @@
 // One full-quality WebGL target. Repeated sources share textures and SkeletonData, while every entry owns its pose.
-import { loadSpineAssets, spineAssetBase, spineBase } from "../core/api.js";
+import { forgetSpineAssets, loadSpineAssets, spineAssetBase, spineBase } from "../core/api.js";
 import { loadPlayer } from "../spine/spine-load.js";
 import { ensureSpine } from "../spine/spine-runtime.js";
 import { idleAnimation } from "../detail/thumbs.js";
@@ -246,7 +246,14 @@ export async function createPortraits(
             throw error;
           }
           if (player && !disposed && !signal?.aborted)
-            sources.set(base, { data: player.skeleton.data, skin: player.skeleton.skin, player, load, layer });
+            sources.set(base, {
+              data: player.skeleton.data,
+              skin: player.skeleton.skin,
+              player,
+              load,
+              layer,
+              resolved,
+            });
         },
         { signal },
       );
@@ -293,6 +300,12 @@ export async function createPortraits(
     cachedActors.set(key, actor);
     return actor;
   }
+  function dropSource(base, source) {
+    source.load.dispose();
+    source.layer.remove?.();
+    sources.delete(base);
+    loads.splice(loads.indexOf(source.load), 1);
+  }
   function commit(next, value, retain = []) {
     globalScale = value;
     const ordered = [];
@@ -312,12 +325,7 @@ export async function createPortraits(
     for (const key of cachedActors.keys()) if (!keptActors.has(key)) cachedActors.delete(key);
     const keptSources = new Set([...cachedActors.values()].map((actor) => actor.base));
     for (const [base, source] of sources)
-      if (source.player !== owner && !keptSources.has(base)) {
-        source.load.dispose();
-        source.layer.remove?.();
-        sources.delete(base);
-        loads.splice(loads.indexOf(source.load), 1);
-      }
+      if (source.player !== owner && !keptSources.has(base)) dropSource(base, source);
     reveal();
   }
   const needsLoad = (next) =>
@@ -373,6 +381,37 @@ export async function createPortraits(
     allowed: true,
     needsLoad,
     update,
+    busy: () => pendingUpdates > 0,
+    /**
+     * Check every loaded source against its current revision, after the portraits were kept while another screen
+     * was shown (a mod may have been updated or removed meanwhile). Changed sources are dropped, so the next update
+     * loads them again.
+     * @param {{signal?: AbortSignal}} [options]
+     * @returns {Promise<boolean>} False when the portraits cannot be kept: disposed, aborted, or the source that owns
+     *     the shared GPU context changed.
+     */
+    async revalidate({ signal: check } = {}) {
+      if (disposed) return false;
+      const results = await Promise.all(
+        [...sources].map(async ([base, source]) => {
+          forgetSpineAssets(base.slice(0, base.lastIndexOf("/")));
+          try {
+            return [base, source, (await spineAssetBase(base, { signal: check })) === source.resolved];
+          } catch {
+            return [base, source, false];
+          }
+        }),
+      );
+      if (disposed || check?.aborted) return false;
+      const changed = results.filter(([, , same]) => !same);
+      if (changed.some(([, source]) => source.player === owner)) return false;
+      for (const [base, source] of changed) {
+        dropSource(base, source);
+        for (const [key, actor] of cachedActors) if (actor.base === base) cachedActors.delete(key);
+        for (const [id, actor] of actors) if (actor.base === base) actors.delete(id);
+      }
+      return true;
+    },
     pick: (x, y) => pickPortrait(actors, x, y, spine),
     // Layout editing only: viewing never picks, so it never decodes atlas alpha. Pages already decoded are skipped.
     // Reads each source's atlas alpha in the background, one page per task; picking treats unread pages as opaque.

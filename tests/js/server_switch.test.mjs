@@ -18,7 +18,7 @@ test("old cross-server refreshes cannot commit after a newer refresh and recover
       rpc: (method) => new Promise((resolve) => pending.push({ method, resolve })),
       renderNav: async (_, options) => nav.push(options),
       route: async () => routes.push(ctx.info.resourceVersion),
-      StudentHall: { hide() {} },
+      StudentHall: { hide() {}, release() {} },
       Detail: { hide() {} },
       StudentList: { hide() {} },
       BatchImport: { invalidate() {} },

@@ -6,7 +6,7 @@ import { portraitScale } from "../../src/bmpt/web/js/student-hall/student-hall-f
 const file = new URL("../../src/bmpt/web/js/student-hall/student-hall-portraits.js", import.meta.url);
 let source = await readFile(file, "utf8");
 source = source.replace(/^import [^;]*;$/gm, "");
-source = `import { APPLIED_SELECTION_GOLD } from "${new URL("../../src/bmpt/web/js/ui/ui-tokens.js", import.meta.url).href}";\nimport { pickPortrait, preparePickPages, visibleSlot, VISIBLE_ALPHA } from "${new URL("../../src/bmpt/web/js/student-hall/student-hall-framing.js", import.meta.url).href}";\nconst {loadSpineAssets, spineAssetBase, spineBase, loadPlayer, ensureSpine, idleAnimation, Stage, portraitScale} = globalThis.studentHallHarness;\n${source}`;
+source = `import { APPLIED_SELECTION_GOLD } from "${new URL("../../src/bmpt/web/js/ui/ui-tokens.js", import.meta.url).href}";\nimport { pickPortrait, preparePickPages, visibleSlot, VISIBLE_ALPHA } from "${new URL("../../src/bmpt/web/js/student-hall/student-hall-framing.js", import.meta.url).href}";\nconst {forgetSpineAssets, loadSpineAssets, spineAssetBase, spineBase, loadPlayer, ensureSpine, idleAnimation, Stage, portraitScale} = globalThis.studentHallHarness;\n${source}`;
 let calls, disposed, shared, hooks, delay, drawn, players;
 class Skeleton {
   constructor(data) {
@@ -80,12 +80,15 @@ globalThis.document = {
     },
   }),
 };
-let warmed = [];
+let warmed = [],
+  current = null,
+  forgotten = [];
 globalThis.studentHallHarness = {
   portraitScale,
+  forgetSpineAssets: (prefix) => forgotten.push(prefix),
   spineAssetBase: async (base) => {
     warmed.push(base);
-    return null; // nothing fetched in these tests
+    return current?.get(base) ?? null; // nothing fetched in these tests; revalidate reads `current`
   },
   spineBase: (kind, key) => `${kind}/${key}`,
   loadSpineAssets: async (base, fn, { signal }) => {
@@ -559,4 +562,29 @@ test("a warm-up asks one small file of the resolved revision and never throws", 
     false,
   );
   assert.equal(asked.length, 1);
+});
+
+test("revalidate drops only the sources whose revision changed, and refuses when the context owner changed", async () => {
+  const host = setup(),
+    controller = new AbortController(),
+    list = entries(3);
+  const result = await StudentHall.createPortraits(host, list, (e) => ({ source: `mod:${e.id}` }), {
+    signal: controller.signal,
+  });
+  current = new Map([
+    ["mod/uuid-0", "mod/uuid-0"],
+    ["mod/uuid-1", "mod/uuid-1"],
+    ["mod/uuid-2", "mod/uuid-2-new"],
+  ]);
+  forgotten = [];
+  assert.equal(await result.revalidate(), true);
+  assert.deepEqual(forgotten.sort(), ["mod", "mod", "mod"]);
+  assert.deepEqual([...result.actors.keys()], ["uuid-0", "uuid-1"]);
+  assert.equal(disposed.length, 1);
+  assert.equal(result.needsLoad(list), true);
+  assert.equal(result.needsLoad(list.slice(0, 2)), false);
+  current.set("mod/uuid-0", "mod/uuid-0-new");
+  assert.equal(await result.revalidate(), false);
+  current = null;
+  result.dispose();
 });

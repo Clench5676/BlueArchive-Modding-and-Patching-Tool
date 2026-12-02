@@ -1328,6 +1328,13 @@ def test_startup_preferences_round_trip_and_update_info(app, services):
     assert "startupChecks" not in rpc(app, "app.info")["result"]
 
 
+def test_free_memory_preference_defaults_off_and_round_trips(app, services):
+    assert rpc(app, "settings.get")["result"]["freeMemory"] is False
+    assert rpc(app, "settings.set", key="freeMemory", value=True)["result"]["freeMemory"] is True
+    assert UiState(services.data_dir / "webui.json").flag("free_memory") is True
+    assert rpc(app, "settings.set", key="freeMemory", value="yes")["error"]["code"] == "bad_params"
+
+
 def test_app_info_reports_only_consented_current_ui_cache(app, services, tmp_path):
     from bmpt.gameassets import AssetCache
 
