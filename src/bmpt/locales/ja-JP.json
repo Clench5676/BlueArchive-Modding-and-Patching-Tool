@@ -605,6 +605,7 @@
 			"mod_update_failed": "MODの更新に失敗しました",
 			"official_invalid": "保管中のオリジナルファイルが破損しています：{file}",
 			"official_unavailable": "オリジナルの控えなし",
+			"official_unreadable": "オリジナルファイルを読み込めません：{file}",
 			"source_unsupported": "非対応の取得元",
 			"alt_incompatible": "構造が異なるため、入れ替えできません",
 			"alt_not_found": "バリエーションが見つかりません",

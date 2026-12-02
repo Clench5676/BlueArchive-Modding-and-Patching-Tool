@@ -1,6 +1,7 @@
 """Reapply reuses only configured instant-On copies with the complete build key."""
 
 import hashlib
+import os
 
 import pytest
 
@@ -142,3 +143,24 @@ def test_fingerprints_compute_both_hashes_and_revalidate_changed_file(tmp_path):
     second = hashes.get(path)
     assert second.sha1 != first.sha1 and second.crc != first.crc
     assert second.crc == CRCUtils.compute_crc32(path)
+
+
+def test_fingerprints_ignore_a_path_stat_that_disagrees_with_the_open_file(tmp_path, monkeypatch):
+    # Windows may report another volume serial or file ID by path than by handle for one unchanged file.
+    path = tmp_path / "payload.bundle"
+    path.write_bytes(header_bundle(b"A" * 4096))
+    real, resolved = os.stat, os.fspath(path.resolve())
+
+    def skewed(target, *args, **kwargs):
+        result = real(target, *args, **kwargs)
+        if os.fspath(target) == resolved:
+            values = list(result)
+            values[2] += 1  # st_dev
+            return os.stat_result(values)
+        return result
+
+    monkeypatch.setattr(os, "stat", skewed)
+    hashes = Fingerprints()
+    first = hashes.get(path)
+    assert first.sha1 == hashlib.sha1(path.read_bytes()).hexdigest()
+    assert hashes.get(path) is first

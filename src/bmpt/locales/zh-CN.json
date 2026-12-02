@@ -605,6 +605,7 @@
 			"mod_update_failed": "更新 Mod 失败",
 			"official_invalid": "保留的原版文件已损坏：{file}",
 			"official_unavailable": "已无原版备份",
+			"official_unreadable": "无法读取原版文件：{file}",
 			"source_unsupported": "不支持的来源",
 			"alt_incompatible": "两者结构不同，无法互换",
 			"alt_not_found": "找不到这个换皮",

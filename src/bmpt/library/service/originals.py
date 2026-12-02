@@ -274,6 +274,7 @@ class OriginalsMixin:
         """
         check_resource_path(game_file, list(pin.dirs))
         hashed = name_hash(game_file.name) is not None
+        unreadable: list[Path] = []  # candidates that exist but could not be read
 
         def official(path: Path) -> bool:
             try:
@@ -282,7 +283,11 @@ class OriginalsMixin:
                 stat_size = path.stat().st_size
                 expected = self._official_size(game_file.name)
                 return trailing_bytes(path) == 0 and (expected is None or expected == stat_size)
-            except OSError:
+            except FileNotFoundError:
+                return False
+            except OSError as error:
+                log_failure(logger, logging.WARNING, f"Official candidate unreadable: {path.name}", error)
+                unreadable.append(path)
                 return False
 
         if game_first and official(game_file):
@@ -311,6 +316,9 @@ class OriginalsMixin:
         for other in self._elsewhere(game_file):
             if official(other):
                 return other
+        if unreadable:
+            # a read error is not proof that the official copy is gone: say so rather than "no official copy"
+            raise ServiceError("official_unreadable", file=game_file)
         raise ServiceError("official_unavailable", file=game_file)
 
     def _keep_original(self, game_file: Path, pin: Pin, *, moving: bool = False) -> Path:

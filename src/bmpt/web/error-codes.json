@@ -419,6 +419,10 @@
     "code": "E2012",
     "level": "failed"
   },
+  "official_unreadable": {
+    "code": "E2025",
+    "level": "failed"
+  },
   "path_not_found": {
     "code": "E1015",
     "level": "failed"

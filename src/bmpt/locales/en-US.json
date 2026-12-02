@@ -605,6 +605,7 @@
 			"mod_update_failed": "Could not update the mod",
 			"official_invalid": "The kept original is damaged: {file}",
 			"official_unavailable": "No official copy left",
+			"official_unreadable": "Cannot read the official file: {file}",
 			"source_unsupported": "Unsupported source",
 			"alt_incompatible": "Built differently, cannot be swapped",
 			"alt_not_found": "Alt not found",
