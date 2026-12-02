@@ -306,29 +306,34 @@ class Fingerprints:
             The file's SHA-1, CRC, trailing-byte count, and byte size.
         """
         path = path.resolve()
-        stat = path.stat()
-        signature = file_revision(stat)
-        with self._lock:
-            cached = self._values.get(path)
-        # Windows reports creation time as ctime, so a restored mtime can hide an in-place edit.
-        reusable = not (include_sha256 and os.name == "nt")
-        if reusable and not fresh and cached and cached[0] == signature and (not include_sha256 or cached[1].sha256):
-            return cached[1]
-        sha1, crc = hashlib.sha1(), 0
-        sha256 = hashlib.sha256() if include_sha256 else None
+        # Every signature comes from the open handle: on Windows a stat by path and a stat by handle may disagree
+        # on the same unchanged file (volume serial, file ID or time fields), so the two are never compared.
         with path.open("rb") as stream:
-            if file_revision(os.fstat(stream.fileno())) != signature:
-                raise OSError(errno.EIO, "File changed before verification", str(path))
+            stat = os.fstat(stream.fileno())
+            signature = file_revision(stat)
+            with self._lock:
+                cached = self._values.get(path)
+            # Windows reports creation time as ctime, so a restored mtime can hide an in-place edit.
+            reusable = not (include_sha256 and os.name == "nt")
+            if (
+                reusable
+                and not fresh
+                and cached
+                and cached[0] == signature
+                and (not include_sha256 or cached[1].sha256)
+            ):
+                return cached[1]
+            sha1, crc = hashlib.sha1(), 0
+            sha256 = hashlib.sha256() if include_sha256 else None
             while block := stream.read(1024 * 1024):
                 sha1.update(block)
                 if sha256 is not None:
                     sha256.update(block)
                 crc = zlib.crc32(block, crc)
-        value = Fingerprint(
-            sha1.hexdigest(), crc, Bundle.get_trailing_bytes(path), stat.st_size, sha256.hexdigest() if sha256 else None
-        )
-        if file_revision(path.stat()) != signature:
-            raise OSError(errno.EIO, "File changed during verification", str(path))
+            trailing = Bundle.get_trailing_bytes(path)
+            if file_revision(os.fstat(stream.fileno())) != signature:
+                raise OSError(errno.EIO, "File changed during verification", str(path))
+        value = Fingerprint(sha1.hexdigest(), crc, trailing, stat.st_size, sha256.hexdigest() if sha256 else None)
         with self._lock:
             cached = self._values.get(path)
             if sha256 is None and cached and cached[0] == signature and cached[1].sha256 is not None:
