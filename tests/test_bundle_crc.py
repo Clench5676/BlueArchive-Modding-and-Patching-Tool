@@ -1,5 +1,6 @@
 """Filename CRCs and verified official references for catalog hash names."""
 
+import errno
 import json
 import shutil
 import zlib
@@ -173,3 +174,23 @@ def test_japan_hoshino_resave_matches_catalog_crc(tmp_path):
     assert zlib.crc32(staged.read_bytes()) == expected
     assert Bundle.get_trailing_bytes(staged) == 4
     assert Bundle.load(staged) is not None
+
+
+def test_unreadable_official_candidate_is_not_reported_as_overwritten(setup_library, monkeypatch):
+    env = setup_library
+    library = reload_library(env)
+    pin = library.current_pin()
+
+    def unreadable(path, name):
+        raise OSError(errno.EIO, "read failed", str(path))
+
+    monkeypatch.setattr(library, "_is_official_as", unreadable)
+    with pytest.raises(ServiceError, match="official_unreadable"):
+        library._official_for(env.original, pin)
+
+    def gone(path, name):
+        raise FileNotFoundError(str(path))
+
+    monkeypatch.setattr(library, "_is_official_as", gone)
+    with pytest.raises(ServiceError, match="official_unavailable"):
+        library._official_for(env.original, pin)

@@ -605,6 +605,7 @@
 			"mod_update_failed": "모드를 업데이트할 수 없음",
 			"official_invalid": "보관한 원본 손상: {file}",
 			"official_unavailable": "원본 사본 없음",
+			"official_unreadable": "원본 파일을 읽을 수 없음: {file}",
 			"source_unsupported": "지원하지 않는 소스",
 			"alt_incompatible": "구조가 달라 서로 바꿀 수 없음",
 			"alt_not_found": "바리에이션을 찾을 수 없음",

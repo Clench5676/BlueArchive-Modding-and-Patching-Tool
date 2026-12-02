@@ -605,6 +605,7 @@
 			"mod_update_failed": "อัปเดต Mod ไม่สำเร็จ",
 			"official_invalid": "ไฟล์ต้นฉบับที่เก็บไว้เสียหาย: {file}",
 			"official_unavailable": "ไม่เหลือสำเนาต้นฉบับ",
+			"official_unreadable": "อ่านไฟล์ต้นฉบับไม่ได้: {file}",
 			"source_unsupported": "แหล่งที่มาไม่รองรับ",
 			"alt_incompatible": "โครงสร้างต่างกัน, สลับใช้กันไม่ได้",
 			"alt_not_found": "ไม่พบชุด",
