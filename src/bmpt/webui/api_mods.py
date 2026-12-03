@@ -266,12 +266,16 @@ def register(rpc: RpcRegistry, s: Services) -> None:
         listed = entry_list(entries)
         library = s.library
         pins = library.installs()
-        return s.submit(
-            "library.adopt",
-            lambda log, progress: library.adopt(listed, pins, log=log, progress=progress),
-            writes="library",
-            library=library,
-        )
+
+        def run(log: Any, progress: Any) -> Any:
+            result = library.adopt(listed, pins, log=log, progress=progress)
+            # The files were already in the game: a record adoption reused (one imported earlier) gets no new-mod dot.
+            reused = [entry.id for entry in result.added if entry.user_added]
+            if reused:
+                s.state.mark_mods_seen(reused)
+            return result
+
+        return s.submit("library.adopt", run, writes="library", library=library)
 
     @rpc.method("mods.restoreDrift")
     def mods_restore_drift(entries: list[dict[str, Any]]) -> str:
