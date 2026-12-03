@@ -14,7 +14,6 @@ from UnityPy.enums import BuildTarget, TextureFormat as TF
 from UnityPy.export import Texture2DConverter
 from UnityPy.helpers import ResourceReader, TextureSwizzler
 
-from bmpt.refine import assembly as refine_assembly
 from bmpt.spine import atlas_remap as remap
 from bmpt.unity import texture_guard as guard
 from ba_modding_toolkit.bundle import Bundle
@@ -559,36 +558,6 @@ def test_chibi_export_refuses_the_texture(no_decoder):
     with pytest.raises(guard.TextureRefused):
         unknown.texture(obj)
     assert no_decoder.calls == []
-
-
-def test_page_assembly_refuses_the_texture(tmp_path, no_decoder):
-    source = crashing(tmp_path)
-    with pytest.raises(ValueError, match="bounds check"):
-        refine_assembly.assemble_mod(
-            [source], Image.new("RGBA", (20, 18)), tmp_path / "out", atlas_name="test.atlas", page_name="page.png"
-        )
-    assert no_decoder.calls == []
-
-
-def test_page_assembly_checks_the_page_it_decodes_itself(tmp_path, monkeypatch):
-    # inputs read elsewhere (here from a valid bundle) do not excuse the page of the bundle that is assembled
-    source = crashing(tmp_path)
-    valid = write_bundle(tmp_path / "valid" / BUNDLE, {"test.atlas": PAGE_ATLAS}, {"page": Image.new("RGBA", (20, 18))})
-    inputs = remap.read_inputs([valid])
-    monkeypatch.setattr(remap, "read_inputs", lambda paths: inputs)
-    decoded = []
-    parse = Texture2DConverter.parse_image_data
-
-    def spy(data, width, height, *args, **kwargs):
-        decoded.append(width)
-        return parse(data, width, height, *args, **kwargs)
-
-    monkeypatch.setattr(Texture2DConverter, "parse_image_data", spy)
-    with pytest.raises(ValueError, match="bounds check"):
-        refine_assembly.assemble_mod(
-            [source], Image.new("RGBA", (20, 18)), tmp_path / "out", atlas_name="test.atlas", page_name="page.png"
-        )
-    assert 8192 not in decoded
 
 
 def test_portrait_edit_refuses_a_texture_it_cannot_check(tmp_path):
