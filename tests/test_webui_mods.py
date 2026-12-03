@@ -655,6 +655,21 @@ def test_adding_mods_already_in_use_runs_while_the_game_runs(env, monkeypatch):
     assert rpc(env.app, "mods.adopt", entries=[{"core": 1}])["error"]["code"] == "bad_params"
 
 
+def test_adopting_a_mod_imported_earlier_clears_its_new_mod_dot(env):
+    env.s.state.set_scan_consent(True)
+    source = make_mod(env.portrait, env.tmp / "picker", fixed=True)
+    (mod,) = env.s.library.add([source])
+    assert mod.user_added and env.s.state.seen_mods() == set()
+    env.portrait.write_bytes(source.read_bytes())
+    env.s.library
+    assert wait_for(lambda: events_named(env.drain(), "library.scanned"))
+    entries = [{"install": e["install"], "core": e["core"]} for e in rpc(env.app, "mods.entries")["result"]]
+    job = env.job("mods.adopt", entries=entries)
+    assert job.state == "done", job.error
+    assert [m["id"] for m in job.result["added"]] == [mod.id], "the earlier import is the record adopted"
+    assert mod.id in env.s.state.seen_mods(), "files already in the game are not a new mod"
+
+
 def test_every_writer_job_publishes_library_changed(env):
     mod = env.add(env.portrait)
     for method, params in (
