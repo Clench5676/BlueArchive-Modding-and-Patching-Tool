@@ -121,15 +121,6 @@ def register(rpc: RpcRegistry, s: Services) -> None:
             s.request_scan()
         return added
 
-    @rpc.method("mods.pick")
-    def mods_pick(background: bool = False) -> Any:
-        if s.window is None:
-            raise ServiceError("native_unavailable")
-        from .native import pick_files
-
-        paths = pick_files(s.window, ("Bundle (*.bundle;*.backup)",))
-        return mods_add([str(p) for p in paths], background) if paths else []
-
     @rpc.method("mods.removalInfo")
     def mods_removal_info(id: str) -> dict[str, Any]:
         return s.library.removal_info(id)
@@ -393,6 +384,8 @@ def register(rpc: RpcRegistry, s: Services) -> None:
     def mods_forget(install: str) -> str:
         """Remove an install from the list: the library records it, but this data directory's settings do not name it.
 
+        Interface only, not enabled yet: no screen calls it.
+
         ``bad_params`` for a named one.
         """
         library = s.library
@@ -466,10 +459,6 @@ def register(rpc: RpcRegistry, s: Services) -> None:
                 "folder": str(library.extract(target, out_dir, log=log, pin=pin, progress=progress))
             },
         )
-
-    @rpc.method("actions.compare")
-    def actions_compare(mod: str) -> Any:
-        return s.library.compare(mod)
 
     @rpc.method("actions.useOfficialSkeleton")
     def actions_use_official_skeleton(mod: str, geometry: Any = None) -> str:
