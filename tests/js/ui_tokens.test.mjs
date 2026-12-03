@@ -572,10 +572,9 @@ test("the memorial modal keeps its retained footer: XS-high buttons at the frame
   assert.match(src("js/student-hall/student-hall-picker.js"), /queuePanel\(layer, \[wideLeft, 720, wideW, 195\]/);
 });
 const STUDENT_HALL_FOOTERS = [
-  ["popup.cancel", "studentHall.savePlaylist"],
+  ["popup.cancel", "popup.save"],
   ["studentHall.doneAdding"],
   ["popup.cancel"],
-  ["popup.cancel", "studentHall.useBackground"],
   ["studentHall.keepEditing", "studentHall.discard", "studentHall.saveLeave"],
 ];
 // The default M footer's bodies follow the captions, so no caption needs a named allowance below the footer's

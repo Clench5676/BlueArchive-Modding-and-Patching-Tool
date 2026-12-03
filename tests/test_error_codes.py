@@ -21,6 +21,8 @@ INTERNAL_CODES = {
     "capture_not_ready",  # thumbnail-capture/shoot.js translates exhausted retries to thumbnail_capture_unavailable.
 }
 # These assignments are permanent. Append a new name within its block; never renumber an old one.
+# Retired names stay listed so that later numbers keep theirs: nothing raises mod_in_use, mod_in_use_elsewhere,
+# mod_last_copy or thumbnail_delete_other_alt any more.
 BLOCKS = (
     (
         "bad_params busy classic_failed classic_open data_dir_readonly dev_path_outside failed folder_changed "
