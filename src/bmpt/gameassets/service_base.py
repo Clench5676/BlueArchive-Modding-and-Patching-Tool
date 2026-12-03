@@ -6,7 +6,7 @@ import logging
 import threading
 from typing import Any
 
-from ..core import preview_gate, spans
+from ..core import preview_gate
 from . import memorial_lobby
 from .unity import reference
 
@@ -75,11 +75,6 @@ class _ChibiLock:
 
 
 _CHIBI_LOCK = _ChibiLock()
-
-
-def chibi_lock(what: str) -> Any:
-    """Wrap the chibi lock with wait/hold spans named chibi-lock.<what> for the supplied operation label."""
-    return spans.held(f"chibi-lock.{what}", _CHIBI_LOCK, hold=True)
 
 
 # Unity's built-in meshes live in "Library/unity default resources", outside the bundles; the memorial lobbies'

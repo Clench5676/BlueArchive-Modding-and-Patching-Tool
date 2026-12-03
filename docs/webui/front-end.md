@@ -166,7 +166,7 @@ stylized before modules arrive. `scene(fn)` covers startup, navigation, student 
 indicator, reveal; it warns after 15 s and waits without a client deadline for `student.get` and `students.list`, since
 a writer job can hold the library lock; a later navigation supersedes the wait). `wait(promise, {label, cap})` shows
 the indicator alone for other waits. The detail screen resolves `show()` only when every part is ready and swaps
-changes in one frame. Startup phase durations are recorded in the session log and `app.timings`.
+changes in one frame. Startup phase durations are recorded in the session log.
 
 ## Pointer and touch effect
 

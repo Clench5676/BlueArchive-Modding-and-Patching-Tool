@@ -21,7 +21,7 @@ one changes are in the other files ([`README.md`](README.md)).
 | `memorialLobby.warm` / `memorialLobby.lines {alt, talks, lang}` | build the memorial lobby prefab index in the background / the dialogue lines per language (`lines_unavailable` when no source can be read) |
 | `memorialLobby.camera.save {alt, memorialLobby, source, view, scale, offset}` | save memorial lobby framing as a Mod (job) |
 | `favorites.set {alt, on}` / `aliases.set {student?, alt?, aliases}` / `ui.visit {alt}` | favourites / save user aliases by alt or student / record a recent visit |
-| `mods.add {paths, background}` / `mods.pick {background}` | import files (identity is core plus SHA-1); with `background` a writer job |
+| `mods.add {paths, background}` | import files (identity is core plus SHA-1); with `background` a writer job |
 | `mods.remove {id, confirm}` / `mods.removalInfo {id}` / `mods.setAlias {id, alias}` / `mods.seen {id\|ids}` | delete and restore affected entries / deletion confirmation data / set or clear an alias / mark seen |
 | `mods.other` | the generic (`other`) mods for Settings' Other Mods |
 | `ui.preview {alt, resourceType, source}` | save a preview choice in `webui.json` and return the preview choices keyed by resource type |
@@ -34,10 +34,10 @@ one changes are in the other files ([`README.md`](README.md)).
 | `mods.adopt {entries}` / `mods.restoreDrift {entries}` / `mods.dismiss {kind, entries}` | Add to Library / Apply Mod Configuration / Keep as Is, Don't Ask Again |
 | `mods.impact {ids?, force?}` / `mods.impactLast` / `mods.impactSeen {install, version}` | game update impact (job; a row whose target the update renamed or removed carries `targetRetired`) / the last check without checking / mark seen |
 | `mods.updateDue` / `mods.prepareCatalogs` / `mods.refreshCostumes` / `mods.retryFailed` / `mods.confirmUntested {confirm}` | whether the start asks to check mods (`due`), prepares catalogs before the first screen (`catalog`), has rebuilds after it (`rebuild`, `outdated` either) and failed writes to retry (`retry`) / prepare the game catalogs (writer job behind the start cover; its result's `notices` list `catalog_restored` by `install`) / rebuild outdated costume builds and outputs of another builder (resumable start-up job, queued by the App after `app.ready`) / write failed entries again once per App build (resumable start-up job) / confirm an `untested_build` refusal |
-| `mods.clearBuilt` / `mods.forget {install}` | Clear Mod Cache / Remove from List (jobs) |
+| `mods.clearBuilt` / `mods.forget {install}` | Clear Mod Cache / Remove from List (jobs; `mods.forget` has no screen yet) |
 | `mods.troubleshootState` / `mods.applyOfficial` / `mods.restoreConfig` | Troubleshoot Mods (pre-release builds only) |
 | `actions.apply {alt, source, resourceType}` / `actions.restore {alt, resourceType}` | switch what every added install shows, the current one first (writer job, `deferred` while Mods are off; `elsewhere`: the other installs that did not take it) |
-| `actions.update {mod}` / `actions.extract {target}` / `actions.compare {mod}` | rebuild against the current game file / extract / per-asset differences |
+| `actions.update {mod}` / `actions.extract {target}` | rebuild against the current game file / extract |
 | `actions.useOfficialSkeleton {mod, geometry?}` / `actions.redrawn {mod, geometry}` / `actions.useRecordedRig {mod}` | atlas remap onto the current rig / redrawn-art check / apply a texture-only portrait with its recorded rig (see Atlas remap) |
 | `actions.addAnimations {mod}` / `actions.addAnimationsBuild {token, geometry}` / `actions.addAnimationsCheck {token, geometry}` / `actions.discardAddAnimations {token}` | carry official new animations into a mod's skeleton; refused with `add_animations_spine_licence` until the Spine licence is confirmed |
 | `actions.addAnimationsConvert {token, geometry?}` / `actions.addAnimationsConvertCheck {token, geometry?}` | build or check the converted animation result |
@@ -58,7 +58,7 @@ one changes are in the other files ([`README.md`](README.md)).
 | `app.checkUpdate` / `app.update` / `app.installUpdate {file}` / `app.openReleasePage {page?}` | the update check, download (job; the build, or on macOS the app staged from deltas) and install; open the release page (validated URL only) |
 | `app.releaseNotes` / `app.upgradeNotes` / `app.upgradeNotesPresented {version}` | the running version's shipped notes / the once-per-upgrade offer / acknowledge it |
 | `app.tours {launching?}` / `app.tourPresented {versions}` | pending feature tour pages / acknowledge them |
-| `app.ready {timings?}` / `app.timings` | the page reports boot phases done / startup phase durations |
+| `app.ready {timings?}` | the page reports boot phases done |
 | `app.restartSafe` | restart in safe mode (refused where unavailable) |
 | `window.chrome` / `window.layout {centre, height, drag, state}` / `window.motion {frames, period}` / `window.control {action}` | the native toolbar integration (macOS window buttons, minimize/maximize/close/fullscreen) |
 

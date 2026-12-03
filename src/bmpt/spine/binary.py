@@ -465,7 +465,6 @@ class Skeleton:
             self.strings.append(self._string())
         self.strings_end = self.pos
         self.bones: list[dict] = []
-        self.bones_count_at = self.pos
         for index in range(self._varint()):
             bone: dict = {"start": self.pos, "name": self._string() or "", "parent": None}
             if index:
@@ -529,7 +528,6 @@ class Skeleton:
             self._skip(1 + 5 * _FLOAT)
             self._flagged(self._byte(), (128,))
         self.skins: list[dict] = [self._skin(True)]
-        self.skins_count_at = self.pos
         for _ in range(self._varint()):
             self.skins.append(self._skin(False))
         self.events: list[str | None] = []
@@ -714,11 +712,6 @@ def events_patch(skeleton: Skeleton, source: Skeleton, names: list[str]) -> dict
         (skeleton.events_count_at, skeleton.events_at): varint_bytes(len(skeleton.events) + len(names)),
         (end, end): added,
     }
-
-
-def count_patch(at: int, end: int, count: int) -> dict[tuple[int, int], bytes]:
-    """Return the patch for ``emit`` that rewrites the count varint at ``at..end`` as ``count``."""
-    return {(at, end): varint_bytes(count)}
 
 
 def _adapt(source: Skeleton, attachment: dict, raw: bytes, nonessential: bool) -> bytes:

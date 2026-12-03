@@ -1385,7 +1385,6 @@ def test_startup_timings_are_bounded_named_and_recorded_in_seconds(app, services
         },
     ) == {"result": None}
     assert ready == [True]
-    assert rpc(app, "app.timings")["result"] == services.timings.snapshot()
     measured = {key: value for key, value in services.timings.snapshot().items() if key.startswith("page.")}
     assert measured == {
         "page." + key: {"seconds": seconds, "count": 1, "max": seconds}

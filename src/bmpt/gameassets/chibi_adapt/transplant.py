@@ -5,11 +5,10 @@ from __future__ import annotations
 import copy
 import dataclasses
 import logging
-import re
 import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable, Iterable, Mapping
+from typing import TYPE_CHECKING, Any, Callable, Mapping
 
 import numpy as np
 
@@ -1394,23 +1393,3 @@ def _extend_preload(asset_bundle: dict, additions: Mapping[int, list[dict]]) -> 
         key = (info["preloadIndex"], info["preloadSize"]) if info["preloadSize"] else ("end", entry)
         if key in moved:
             info["preloadIndex"], info["preloadSize"] = moved[key]
-
-
-def field_chibis(graph: BundleGraph, files: Iterable[Path]) -> dict[str, list[Path]]:
-    """Index Field_Player_<dev>[_NonWeapon] prefabs by lower-case dev name and containing bundle.
-
-    Args:
-        graph: Graph loading each candidate bundle's container once.
-        files: Field-chibi bundles whose /character/ prefab container paths are inspected.
-    """
-    out: dict[str, list[Path]] = {}
-    for path in files:
-        env = graph.add(path)
-        for name in env.container.keys() if env is not None else ():
-            stem = name.rsplit("/", 1)[-1]
-            match = re.fullmatch(r"Field_Player_(.+?)(_NonWeapon)?\.prefab", stem, re.IGNORECASE)
-            if match and "/character/" in name.lower():
-                out.setdefault(match.group(1).lower(), [])
-                if Path(path) not in out[match.group(1).lower()]:
-                    out[match.group(1).lower()].append(Path(path))
-    return out

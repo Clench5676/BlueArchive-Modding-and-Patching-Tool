@@ -42,8 +42,6 @@ NOTHING = "none"  # readable assets that no part holds, or no part at all
 
 #: Methods by which a file replaces a part whole (the part's current release)
 WHOLE = frozenset({NAME, NAME_CRC, CAB})
-#: Methods of the evidence that names a part as it is now, whatever the file's name
-BY_ASSETS = frozenset({ASSET_PATH, ASSET_KEY})
 
 
 def _nothing(path: Path) -> set:

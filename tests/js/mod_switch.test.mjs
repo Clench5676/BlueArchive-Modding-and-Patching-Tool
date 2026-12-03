@@ -2630,8 +2630,8 @@ test("an update's impact as a list: only the mods to update, each a card with it
         !("fixSelected" in m),
         `${lang}: the footer's Fix and Apply carries no count (the list's footer has it)`,
       );
-      assert.ok(m.checkingMod.includes("{name}"), lang);
       for (const gone of [
+        "checkingMod",
         "hint",
         "reset",
         "rigChanged",

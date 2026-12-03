@@ -330,26 +330,6 @@ def _install_edit_menu(api, main):
     main.addItem_(item)
 
 
-def install_edit_menu() -> None:
-    """Add an Edit menu on macOS, which restores the editing shortcuts without pywebview's default menus.
-
-    Does nothing on other systems.
-    """
-    import sys
-
-    if sys.platform != "darwin":
-        return
-    import AppKit
-    from PyObjCTools import AppHelper
-
-    def install():
-        main = AppKit.NSApplication.sharedApplication().mainMenu()
-        if main is not None:
-            _install_edit_menu(AppKit, main)
-
-    AppHelper.callAfter(install)
-
-
 def window_title() -> str:
     """Return the native window's title: the App's name, with ``[DEV]`` before it in dev mode (``devmode.title``)."""
     from bmpt.engine import t

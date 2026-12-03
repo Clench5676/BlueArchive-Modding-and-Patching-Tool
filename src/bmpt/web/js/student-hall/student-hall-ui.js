@@ -5,7 +5,7 @@ import * as Popup from "../ui/popup.js";
 import * as Loading from "../app/loading.js";
 import { withTimeout } from "../core/async.js";
 import * as Buttons from "../ui/game-buttons.js";
-import { searchTree, orderBody, toolbarLayout, toolbarTree } from "../student-list/student-list-widgets.js";
+import { searchTree, toolbarLayout, toolbarTree } from "../student-list/student-list-widgets.js";
 import { clone, S, hitButton } from "../core/util.js";
 import { T } from "../core/i18n.js";
 import { spriteUrl } from "../core/api.js";
@@ -1377,46 +1377,6 @@ export function virtualArea(
   signal?.addEventListener("abort", dispose, { once: true });
   if (signal?.aborted) dispose();
   return { inner, ready: Promise.all([inner.ready, ...update()]), dispose };
-}
-
-/**
- * Draw the order button of a toolbar.
- * @param {boolean} ascending Whether the order is ascending (the up arrow shows).
- * @param {number[]} box [x, y, w, h] of the button.
- */
-export async function orderButton(host, ascending, action, [x, y, width, height]) {
-  await ready();
-  const tree = orderBody(assets.collection, ascending);
-  tree.name = "StudentHallOrder";
-  tree.pos = [0, 0];
-  const body = tree.widgets.find((widget) => "sprite" in widget);
-  const ratio = Math.min(width / (body.w_ * S), height / (body.h_ * S));
-  tree.scale = [ratio, ratio];
-  const view = await NGUI.render(tree, host, { scale: S, origin: [x + width / 2, y + height / 2], z: 65 });
-  return Popup.hit(host, view, "StudentHallOrder", action, {
-    name: T(ascending ? "studentList.asc" : "studentList.desc"),
-    action: "student-hall-order",
-    z: 90,
-  });
-}
-
-/**
- * Update a modal's footer action: its label, handler and whether it is enabled.
- * @returns {Promise<void>} Settles when it has finished.
- */
-export async function updateAction(host, name, label, action, enabled) {
-  const hit = [...host.querySelectorAll("button[data-action]")].find((button) => button.dataset.action === name);
-  if (!hit) return;
-  const box = [hit.style.left, hit.style.top, hit.style.width, hit.style.height].map(parseFloat),
-    owner = hit.parentElement;
-  const next = document.createElement("div");
-  const draw = hit.dataset.retainedButton === "true" ? retainedButton : button;
-  await draw(next, name, label, box, action, { enabled });
-  if (!hit.isConnected) return;
-  for (const element of owner.querySelectorAll("[data-path]"))
-    if (element.dataset.path === name || element.dataset.path.startsWith(name + "/")) element.remove();
-  hit.remove();
-  owner.append(...next.childNodes);
 }
 
 // Prefabs and derived UI values belong to the selected installation.

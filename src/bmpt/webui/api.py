@@ -174,10 +174,6 @@ def build_api(s: Services) -> RpcRegistry:
         s.ready()
         s.tours_ready = not getattr(s, "safe_mode", False)
 
-    @rpc.method("app.timings")
-    def app_timings() -> dict[str, Any]:
-        return s.timings.snapshot()
-
     @rpc.method("app.log")
     def app_log() -> dict[str, str]:
         return {

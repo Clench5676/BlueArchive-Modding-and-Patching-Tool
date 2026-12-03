@@ -13,7 +13,7 @@ dependencies = [
     "ttkbootstrap>=1.10.1",
     "typed-argument-parser>=1.12.0",
     "unitypy==1.25.4",
-    # the 3D costume switch (gameassets.model_adapt) and the refine engine
+    # the 3D costume switch (gameassets.model_adapt)
     "numpy>=2.0",
     "tomli-w>=1.2.0",
     # delta updates of the macOS app; elsewhere it would also turn on Nuitka's onefile compression
@@ -32,7 +32,7 @@ include = ["bmpt", "bmpt.*", "ba_modding_toolkit*"]
 [tool.setuptools.package-data]
 ba_modding_toolkit = ["locales/*.json", "assets/*.ico", "assets/*.png", "py.typed"]
 bmpt = [
-    "locales/*.json", "catalog/data/*.json", "refine/prompts.json",
+    "locales/*.json", "catalog/data/*.json",
     "assets/dev-hooks.json", "assets/release-notes/*.md", "assets/tray/*",
     "web/*", "web/css/*", "web/js/*/*.js", "web/js/thumbnail-capture/*.js", "web/fonts/*",
     "web/vendor/*/*", "web/vendor/*/build/*",
