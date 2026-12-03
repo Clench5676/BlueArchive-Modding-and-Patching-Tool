@@ -223,7 +223,17 @@ def test_import_lobby_still_route_supplies_the_identified_game_camera(env):
     info = {
         "view": {"x": -1480, "y": -832.5, "w": 2960, "h": 1665},
         "main": "test_home",
-        "layers": [{"name": "test_home", "x": 37.5, "y": -880, "scale": 0.72}],
+        "layers": [
+            {
+                "name": "test_home",
+                "x": 37.5,
+                "y": -880,
+                "scale": 0.72,
+                "shaders": {"test_home": "Spine/Skeleton MX Standard"},
+                "pages": {"test_home": 3000},
+            }
+        ],
+        "post": {"colorAdjustments": {"postExposure": 0.5}},
     }
     requested = []
     env.services._game = SimpleNamespace(memorial_lobby_info=lambda core: requested.append(core) or info)
@@ -232,7 +242,10 @@ def test_import_lobby_still_route_supplies_the_identified_game_camera(env):
     revision = json.loads(manifest)["revision"]
     status, _, body = call(app, f"{prefix}/{revision}/framing.json")
     assert status == "200 OK"
-    assert json.loads(body) == {"view": info["view"], "layer": info["layers"][0]}
+    # the still is placed, decoded and graded as the memorial lobby view does it: the main layer's placement and page
+    # shaders, the camera's post-processing
+    layer = {k: v for k, v in info["layers"][0].items() if k != "pages"}
+    assert json.loads(body) == {"view": info["view"], "layer": layer, "post": info["post"]}
     assert requested == ["test_home_gl"]
 
 

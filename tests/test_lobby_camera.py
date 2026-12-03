@@ -542,7 +542,11 @@ def test_camera_still_is_framed_by_its_camera(camera_env, tmp_path):
         # prefab places it, which is the official one mapped by p -> k p + offset
         layout = json.loads(services.asset(f"spine/mod/{record['id']}/memorial-lobby.json", {}).body)
         main = next(layer for layer in layout["layers"] if layer["name"] == layout["main"])
-        assert own == {"view": layout["view"], "layer": {key: main[key] for key in ("name", "x", "y", "scale")}}
+        assert own == {
+            "view": layout["view"],
+            "layer": {key: main[key] for key in ("name", "x", "y", "scale", "shaders") if key in main},
+            "post": layout["post"],
+        }
         assert own["view"] == official["view"] and own["layer"]["name"] == official["layer"]["name"]
         x, y = point(k, offset, official["layer"]["x"], official["layer"]["y"])
         assert own["layer"]["x"] == pytest.approx(x, abs=0.05) and own["layer"]["y"] == pytest.approx(y, abs=0.05)

@@ -298,6 +298,32 @@ test("a stalled inactive runtime has four bounded attempts and disposes every ma
   }
 });
 
+test("a memorial lobby still with a special framing reads its camera's post-processing too", async () => {
+  const previous = globalThis.fetch,
+    urls = [];
+  globalThis.fetch = async (url) => {
+    urls.push(url);
+    return {
+      ok: true,
+      json: async () => ({
+        view: { x: -1480, y: -832.5, w: 2960, h: 1665 },
+        layer: { x: 0, y: -962, scale: 1 },
+        post: { colorAdjustments: { postExposure: 1 } },
+      }),
+    };
+  };
+  try {
+    // this stand-in's skeleton has no drawable pose for a special framing: the still itself fails, after the camera
+    await thumb(base("memorial_lobby_npc"), "landscape", null, true, "character");
+    assert.ok(urls[0].endsWith(`/${"a".repeat(64)}/framing.json`));
+    // the frame hooks draw it in linear light once attached (lightUp; this stand-in has no WebGL2)
+    const config = players.at(-1).config;
+    for (const hook of ["frame", "update", "draw"]) assert.equal(typeof config[hook], "function");
+  } finally {
+    globalThis.fetch = previous;
+  }
+});
+
 test("every memorial lobby still uses revisioned prefab framing before its first encoded draw", async () => {
   const previous = globalThis.fetch,
     urls = [];

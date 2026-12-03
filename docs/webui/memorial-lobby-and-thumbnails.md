@@ -12,7 +12,9 @@ stateless. The detail screen uses `memorial-lobby.js`'s instance. The Student Ha
 
 - **Linear light** (`linear.js`): the game blends in linear colour space, so each memorial lobby player samples its atlas
   pages as sRGB and blends into an sRGB framebuffer, slot colours decoded per page shader (`slot-colours.js`).
-  Without WebGL2 the player draws in plain sRGB.
+  Without WebGL2 the player draws in plain sRGB. Its stills (`thumbs.js` `lightUp`: Switch Memorial Lobby cards, the
+  student list card of a memorial-lobby-only alt) are drawn the same way, with the camera's post-processing over its
+  clear, from the `post` and main layer `shaders` that `framing.json` answers.
 - **Draw order** (`memorial-lobby-stage.js`, `skeleton-parts.js`): all of a memorial lobby's skeletons and effects draw in one sorted
   order (sorting order, render queue, back to front) into the bottom player's context, as Unity sorts them.
 - **Post-processing** (`memorial_lobby.py` reads the prefabs' URP volumes; the linear pass applies Panini projection,
@@ -66,7 +68,7 @@ stateless. The detail screen uses `memorial-lobby.js`'s instance. The Student Ha
   game replaced is made again on the new ones in place.
 - **Preview.** `/asset/spine/mod/<camera>/` serves the source's art and the camera's own prefab as `memorial-lobby.json`; the
   official route reads the official prefab while a camera holds the game's, so no other choice's preview shows a
-  camera's framing. The camera's `framing.json` answers its own prefab's view and main layer, so its stills (Switch
+  camera's framing. The camera's `framing.json` answers its own prefab's view, main layer and post-processing, so its stills (Switch
   Memorial Lobby cards, the detail page's memorial lobby card) show what its memorial lobby shows at rest.
 
 ## Memorial lobby lines
