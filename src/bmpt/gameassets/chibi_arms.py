@@ -21,7 +21,6 @@ CAP = 0.15  # a body surface farther out than this from the bone does not count 
 ARM_CAP = 0.08  # the arm's own surface is looked for this far out
 SAMPLES = ("U50", "U75", "E", "F25", "F50", "F75", "W", "P", "T")
 SEGMENTS = ((0,), (0,), (0, 1), (1,), (1,), (1,), (1, 2), (2,), (2,))  # arm segments whose surface is the sample's own
-LOWER = slice(2, 9)  # elbow to fingertips
 
 
 def chain_name(sk, n):

@@ -325,14 +325,7 @@ export function begin(player) {
 // (slot-colours.js: setCurves). It runs in the player's update hook (after the animation, before drawing); end()
 // puts the colours back.
 const dec = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
-export let vertexColours = true; // for checks
-/**
- * Switch the game's slot colour decoding on or off.
- * @param {boolean} on Whether slot colours are decoded as the game's shader does.
- */
-export const setVertexColours = (on) => {
-  vertexColours = !!on;
-};
+export const vertexColours = true;
 /**
  * Set the decoding curve each page's shader uses for slot colours.
  * @param {object} player The spine-player.

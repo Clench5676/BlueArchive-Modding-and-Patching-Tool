@@ -141,30 +141,6 @@ def patch_portraits(
             raise ServiceError("thumbnail_apply_failed")
 
 
-def patch_portrait(
-    base: Path,
-    official: Path,
-    output: Path,
-    name: str,
-    png: bytes | None,
-    *,
-    compression: str = "lz4",
-    crc: bool = True,
-) -> None:
-    """Compose one portrait edit using the batch writer's preservation checks.
-
-    Args:
-        base: Collection bundle retaining existing edits to neighboring textures.
-        official: Official copy supplying default bytes and texture geometry.
-        output: Destination bundle to save and verify.
-        name: Exact Texture2D asset name to replace.
-        png: Capture PNG bytes, or None to restore the official texture payload.
-        compression: Compression setting forwarded to the composite batch writer.
-        crc: Whether the single-edit composite receives the CRC encoded in its output filename.
-    """
-    patch_portraits(base, official, output, {name: png}, compression=compression, crc=crc)
-
-
 def target_file(library: ModLibrary, descriptor: dict, pin: Pin) -> Path:
     """Find the descriptor's exact Collection bundle only while it is the slot's newest batch.
 

@@ -1379,30 +1379,3 @@ export function playAction(a) {
  * @returns {object|null} The state; null without a view.
  */
 export const snapshot = () => view?.snapshot() || null;
-/**
- * For checks: the camera's distance, the zoom's goal, range and place, the target's lift, the pan and the
- * follow, and where the anchor (the hips) projects on the canvas (-1..1 across and up).
- * @returns {object|null}
- */
-export function zoomState() {
-  if (!view?.limits) return null;
-  const d = view.distance(),
-    range = view.range();
-  return {
-    distance: d,
-    goal: view.goal,
-    fit: view.fit,
-    min: view.limits.min,
-    max: view.limits.max,
-    share: zoomShare(d, range),
-    lift: view.lift(d, range),
-    pan: view.pan.toArray(),
-    panGoal: view.panGoal.toArray(),
-    gliding: !!view.tween,
-    follow: view.follow.toArray(),
-    anchor: view.anchor?.name || null,
-    anchorView: view.anchor
-      ? view.anchor.getWorldPosition(new THREE.Vector3()).project(view.camera).toArray().slice(0, 2)
-      : null,
-  };
-}

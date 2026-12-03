@@ -169,10 +169,6 @@ const waitWatchers = new Set();
 const waitingFor = new Map(); // source -> its cap timer
 let libraryBusy = false;
 /**
- * Whether a read or a preview is waiting for the library or a job.
- */
-export const libraryWaiting = () => libraryBusy;
-/**
  * Note that a source starts or stops waiting for the library or a job.
  * @param {boolean} busy Whether it waits.
  * @param {string} [source] Which source waits: "library" or "preview".
