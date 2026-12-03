@@ -355,12 +355,20 @@ class AssetsMixin:
                 info = self._camera_layout(game, key) if camera else game.memorial_lobby_info(core)
                 layer = next((layer for layer in info["layers"] if layer["name"] == info.get("main")), None)
                 layer = layer or next(iter(info["layers"]), memorial_lobby.STANDARD)
+                # a still is drawn as the memorial lobby view draws it: its main layer's page shaders decode the slot
+                # colours, the camera's post-processing grades it (thumbs.js lightUp)
                 return _json(
-                    {"view": info["view"], "layer": {k: layer[k] for k in ("name", "x", "y", "scale") if k in layer}},
+                    {
+                        "view": info["view"],
+                        "layer": {k: layer[k] for k in ("name", "x", "y", "scale", "shaders") if k in layer},
+                        "post": info.get("post") or {},
+                    },
                     light=False,
                 )
             except AssetNotFound:
-                return _json({"view": memorial_lobby.GAME_VIEW, "layer": memorial_lobby.STANDARD}, light=False)
+                return _json(
+                    {"view": memorial_lobby.GAME_VIEW, "layer": memorial_lobby.STANDARD, "post": {}}, light=False
+                )
         if route_type == "memorialLobby" and name == "memorial-lobby.json":
             # the memorial lobby's layout and interaction from its prefab and clip assets; no skeleton file has this
             # name, and

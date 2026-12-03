@@ -43,6 +43,11 @@ RENDERERS: dict[str, tuple[str, ...]] = {
         "js/detail/special-view.js",
         "js/spine/spine-load.js",
         "js/spine/spine-runtime.js",
+        # memorial lobby stills in linear light, the slot colours by each page's shader
+        "js/core/linear.js",
+        "js/spine/slot-colours.js",
+        "js/spine/skeleton-parts.js",
+        "js/memorial-lobby/particles.js",
         "vendor/spine-player-4.2.120/spine-player.min.js",
     ),
 }
@@ -62,6 +67,7 @@ NOT_PIXELS = frozenset(
         "js/mods/switch-sources.js",
         "vendor/three-0.160.0/examples/jsm/controls/OrbitControls.js",
         # particles-gl.js's memorial lobby drawing only (create()): the 3D chibi view uses its shader sources alone
+        # (the Spine stills list these files as their own pixel files)
         "js/core/linear.js",
         "js/memorial-lobby/mesh-fx.js",
     }

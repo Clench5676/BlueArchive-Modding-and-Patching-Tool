@@ -9,6 +9,8 @@ import { ensureSpine, spineAllowed } from "../spine/spine-runtime.js";
 
 import { spineAssetBase, forgetSpineAssets } from "../core/api.js";
 import { memorialLobbyIdle } from "../spine/rest-pose.js";
+import * as Linear from "../core/linear.js";
+import { curvesOf } from "../spine/slot-colours.js";
 import { memorialLobbyStillViewport } from "../memorial-lobby/memorial-lobby-still.js";
 import { previewError } from "./preview-error.js";
 import { captureRetries } from "../core/capture-retries.js";
@@ -212,6 +214,11 @@ function loadPlayer(base, el, signal, onError) {
       showControls: false,
       showLoading: false,
       preserveDrawingBuffer: true,
+      // a memorial lobby still is drawn in linear light like the memorial lobby itself (lightUp); the hooks do nothing
+      // for a player that is not attached
+      frame: (p) => Linear.begin(p),
+      update: (p) => Linear.tint(p),
+      draw: (p) => Linear.end(p),
       // capture() supplies the actual frame. Do not sample the first animation's bounds a hundred times first.
       viewport: {
         x: 0,
@@ -228,6 +235,28 @@ function loadPlayer(base, el, signal, onError) {
     },
     { signal, onError, manual: true },
   );
+}
+
+/**
+ * Draw a memorial lobby's still as the memorial lobby view draws the memorial lobby (memorial-lobby-players.js
+ * lightUp): the pages decoded from sRGB and blended in linear light, the slot colours as each page's shader takes
+ * them, and the game camera's post-processing placed in the camera's view, over its black clear unless the still is
+ * a special framing of sparse art. Blended in sRGB values instead, the additive light of a memorial lobby washes the
+ * picture out to near white.
+ * @param {object} player The loaded spine-player.
+ * @param {{view?: object, layer?: object, post?: object}|null} info The memorial lobby's framing.json; null draws
+ *     with the standard placement and no post-processing.
+ * @param {boolean} clear Whether the still is drawn over the camera's clear colour.
+ * @returns {boolean} False when the player stays in sRGB values (no WebGL2).
+ */
+export function lightUp(player, info, clear) {
+  if (!Linear.attach(player)) return false;
+  const view = info?.view || { w: 16, h: 9 };
+  Linear.setPost(player, info?.post || null);
+  Linear.setCurves(player, curvesOf(info?.layer));
+  Linear.setScreen(player, memorialLobbyStillViewport(info, view.w / view.h));
+  Linear.setClear(player, clear);
+  return true;
 }
 
 async function capture(player, el, frame, expr, memorialLobby, framing, background, signal, partial = () => {}) {
@@ -269,9 +298,8 @@ async function capture(player, el, frame, expr, memorialLobby, framing, backgrou
     const width = gl.drawingBufferWidth,
       height = gl.drawingBufferHeight;
     if (!(width > 0 && height > 0)) continue;
-    const pixels = new Uint8Array(width * height * 4);
-    gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
-    if (hasThumbnailInk(pixels)) {
+    // in linear light the canvas is opaque over the camera's clear: the ungraded target tells whether art was drawn
+    if (Linear.active(player) ? Linear.hasPixels(player) : hasThumbnailInk(readCanvas(gl, width, height))) {
       valid = true;
       break;
     }
@@ -293,6 +321,12 @@ async function capture(player, el, frame, expr, memorialLobby, framing, backgrou
     return still;
   });
   return new Promise((resolve) => canvas.toBlob((b) => resolve(b && !signal.aborted ? URL.createObjectURL(b) : null)));
+}
+
+function readCanvas(gl, width, height) {
+  const pixels = new Uint8Array(width * height * 4);
+  gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+  return pixels;
 }
 
 /**
@@ -333,7 +367,7 @@ const keyOf = (base, frame, expr, memorialLobby = false, framing = null, backgro
   `${base}|${frame}|${expr || ""}|${memorialLobby}|${framing || ""}|${background || ""}`;
 const persistentKey = (base, frame, expr, memorialLobby, framing, background) =>
   JSON.stringify([
-    "spine-4.2.120-still-v1",
+    "spine-4.2.120-still-v2",
     base.match(/\/([a-f0-9]{64})\//)?.[1] || base,
     base.slice(base.lastIndexOf("/") + 1),
     frame,
@@ -343,10 +377,12 @@ const persistentKey = (base, frame, expr, memorialLobby, framing, background) =>
     framing,
     background,
     globalThis.devicePixelRatio || 1,
+    // the game's PP option grades a memorial lobby still
+    memorialLobby && Linear.postOn,
   ]);
 const persistentDependencies = (base, memorialLobby, framing, background) => [
   ...(background ? [background.endsWith(".png") ? background : `${background}.png`] : []),
-  ...(memorialLobby && !framing ? [`${base.slice(0, base.lastIndexOf("/"))}/framing.json`] : []),
+  ...(memorialLobby ? [`${base.slice(0, base.lastIndexOf("/"))}/framing.json`] : []),
 ];
 
 /**
@@ -479,7 +515,8 @@ async function pump() {
               complete(q, null, signal.reason?.name === "AbortError" ? null : signal.reason);
           continue;
         }
-        if (first.memorialLobby && !first.framing) {
+        // a memorial lobby's camera: the still's crop (without a special framing) and its post-processing
+        if (first.memorialLobby) {
           const url = `${base.slice(0, base.lastIndexOf("/"))}/framing.json`;
           player.bamtMemorialLobbyFrame = await withTimeout(
             fetch(url, { signal }).then((r) => {
@@ -494,12 +531,13 @@ async function pump() {
             console.warn("MemorialLobby still camera unavailable; using standard game placement", err);
             return null;
           });
+          lightUp(player, player.bamtMemorialLobbyFrame, !first.framing);
         }
         clearTimeout(timer);
         const batch = [];
         let q = first.settled ? queue.find((q) => q.base === base) : first;
         while (!signal.aborted && q && !q.settled && captureEligible(q)) {
-          if (q.memorialLobby && !q.framing && !player.bamtMemorialLobbyFrame) q.persistent = null;
+          if (q.memorialLobby && !player.bamtMemorialLobbyFrame) q.persistent = null;
           const url = await withTimeout(
             capture(player, el, q.frame, q.expr, q.memorialLobby, q.framing, q.background, signal, () => {
               q.persistent = null;
@@ -527,6 +565,7 @@ async function pump() {
       } finally {
         clearTimeout(timer);
         controller.abort();
+        if (load?.player) Linear.detach(load.player);
         load?.dispose();
         el.remove();
         active = null;
@@ -548,7 +587,7 @@ async function companions(player, el, base, batch, signal) {
       previewCache.ticket(persistentKey(base, frame, null, q.memorialLobby, q.framing, q.background), "spine"),
       persistentDependencies(base, q.memorialLobby, q.framing, q.background),
     );
-    if (q.memorialLobby && !q.framing && !player.bamtMemorialLobbyFrame) persistent = null;
+    if (q.memorialLobby && !player.bamtMemorialLobbyFrame) persistent = null;
     let url;
     try {
       url = await withTimeout(
